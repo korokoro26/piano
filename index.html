@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ピアノ反復練習アプリ</title>
-    <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         /* Apple HIGに準拠したシステムフォントとスムーズなアニメーション */
@@ -22,7 +20,6 @@
 </head>
 <body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col antialiased">
 
-    <!-- ヘッダー（Appleスタイルのシンプルかつ機能的なナビゲーション） -->
     <header class="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
         <div class="flex items-center space-x-3">
             <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
@@ -31,7 +28,6 @@
             <h1 class="text-xl font-semibold tracking-tight">ピアノ反復練習</h1>
         </div>
         <div class="flex items-center space-x-4">
-            <!-- 動画読み込み用のカスタムボタン（HIG準拠のアクセシブルなデザイン） -->
             <label class="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white px-4 py-2.5 rounded-xl font-medium cursor-pointer transition-all shadow-sm">
                 <i data-lucide="upload" class="w-5 h-5"></i>
                 <span>動画を読み込む</span>
@@ -40,23 +36,17 @@
         </div>
     </header>
 
-    <!-- メインコンテンツ（iPadの譜面台配置を想定した2カラム/1カラムレイアウト） -->
     <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        <!-- 左側：ビデオプレイヤー領域（メイン視覚要素） -->
         <div class="lg:col-span-2 flex flex-col space-y-4">
-            <!-- [改善] タッチによる再生/一時停止がしやすいよう、cursor-pointerを追加 -->
             <div id="videoContainer" class="bg-black rounded-2xl overflow-hidden shadow-lg aspect-video w-full flex items-center justify-center relative border border-gray-200 cursor-pointer select-none">
-                <!-- 初期状態のプレースホルダー -->
                 <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
                     <i data-lucide="video" class="w-16 h-16 mb-4 text-gray-300"></i>
                     <p class="text-lg font-medium text-gray-300">動画が選択されていません</p>
                     <p class="text-sm text-gray-500 mt-1">右上のボタンから練習したいお手本動画を読み込んでください</p>
                 </div>
-                <!-- ビデオ要素本体 -->
                 <video id="player" class="w-full h-full hidden" playsinline></video>
                 
-                <!-- カウントダウン / リードイン オーバーレイ -->
                 <div id="countdownOverlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center hidden backdrop-blur-sm">
                     <div class="text-white text-center animate-bounce">
                         <p class="text-sm uppercase tracking-widest text-blue-400 font-bold mb-2">Ready</p>
@@ -64,22 +54,21 @@
                     </div>
                 </div>
 
-                <!-- [改善] 動画エリア内の中央に配置する大型でわかりやすい再生/一時停止UIボタン（非再生時やタップ時に一時表示） -->
                 <div id="centerPlayButton" class="absolute p-5 bg-white/90 backdrop-blur-xs text-gray-900 rounded-full shadow-xl transition-all scale-100 opacity-0 pointer-events-none">
                     <i data-lucide="play" id="iconCenter" class="w-10 h-10"></i>
                 </div>
             </div>
 
-            <!-- [改善] プレイヤーコントロール（コントロール類を集約・強化） -->
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center space-x-3">
-                    <!-- [改善] 視認性を大きく向上させたメインの再生・一時停止ボタン -->
                     <button id="btnPlayPause" class="p-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl transition-all shadow-xs flex items-center justify-center" disabled>
                         <i data-lucide="play" id="iconPlayPause" class="w-6 h-6"></i>
                     </button>
-                    <!-- [改善] ループの最初（開始秒数）に即座に巻き戻して再開するボタン -->
                     <button id="btnResetToStart" class="p-3.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="ループの最初に戻る" disabled>
                         <i data-lucide="chevrons-left" class="w-6 h-6"></i>
+                    </button>
+                    <button id="btnResetToEnd" class="p-3.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="ループの最後に行く" disabled>
+                        <i data-lucide="chevrons-right" class="w-6 h-6"></i>
                     </button>
                     <span id="currentTimeDisplay" class="font-mono text-sm text-gray-500 pl-2">00:00 / 00:00</span>
                 </div>
@@ -89,9 +78,7 @@
             </div>
         </div>
 
-        <!-- 右側：コントロールパネル（クリップ指定・速度設定・リードイン） -->
         <div class="space-y-6">
-            <!-- クリップ設定セクション -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-4">
                 <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
                     <i data-lucide="scissors" class="w-5 h-5 text-blue-600"></i>
@@ -121,14 +108,12 @@
                 </div>
             </div>
 
-            <!-- 練習アシスト設定（速度・リードイン） -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-5">
                 <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
                     <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
                     <span>練習アシスト設定</span>
                 </h2>
                 
-                <!-- 再生速度（タップしやすいセグメントコントロール風） -->
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-2">再生速度 (テンポ)</label>
                     <div class="grid grid-cols-4 gap-2 bg-gray-100 p-1 rounded-xl">
@@ -139,7 +124,6 @@
                     </div>
                 </div>
 
-                <!-- [改善] リードイン余白設定（スライダーから、直感的なセグメントボタンUIへ全面刷新） -->
                 <div>
                     <div class="flex justify-between items-center mb-2">
                         <label class="text-xs font-medium text-gray-500">リードイン（巻き戻り時の待機余白）</label>
@@ -157,13 +141,11 @@
         </div>
     </main>
 
-    <!-- フッター（控えめなバージョン表記：更新に伴いv1.1.0へインクリメント） -->
     <footer class="py-4 px-6 border-t border-gray-200 flex justify-between items-center bg-white text-xs text-gray-400">
         <p>© 2026 ピアノ反復練習アプリ</p>
         <p class="font-mono opacity-60">v1.1.0</p>
     </footer>
 
-    <!-- アプリケーション・ロジック -->
     <script>
         // DOM要素の取得
         const videoFile = document.getElementById('videoFile');
@@ -173,6 +155,7 @@
         const btnPlayPause = document.getElementById('btnPlayPause');
         const iconPlayPause = document.getElementById('iconPlayPause');
         const btnResetToStart = document.getElementById('btnResetToStart'); // [改善] 最初に戻るボタン
+        const btnResetToEnd = document.getElementById('btnResetToEnd'); // 【追加】最後に行くボタン
         const centerPlayButton = document.getElementById('centerPlayButton'); // [改善] 中央再生表示
         const iconCenter = document.getElementById('iconCenter');
         const currentTimeDisplay = document.getElementById('currentTimeDisplay');
@@ -279,6 +262,20 @@
             }
         }
 
+        // 【追加】ループの最後（指定した終了秒数）に飛ばす処理
+        function skipToLoopEnd() {
+            if (player.src === "" || isCountingDown) return;
+            // 終了秒数が未指定や0の場合は動画の総尺にする
+            const end = parseFloat(endTimeInput.value) || player.duration;
+            
+            // カウントダウン中やループ処理の競合を防ぐため一時停止
+            if (!player.paused) {
+                player.pause();
+            }
+            player.currentTime = end;
+            updateTimeDisplay();
+        }
+
         // 再生状態に応じたUI更新
         player.addEventListener('play', () => {
             iconPlayPause.setAttribute('data-lucide', 'pause');
@@ -303,6 +300,12 @@
             resetToLoopStart();
         });
 
+        // 【追加】最後に行くボタンのイベント登録
+        btnResetToEnd.addEventListener('click', (e) => {
+            e.stopPropagation(); // コンテナのクリック発火を防ぐ
+            skipToLoopEnd();
+        });
+
         // 動画ファイル読み込み処理
         videoFile.addEventListener('change', (e) => {
             const file = e.target.files[0];
@@ -313,6 +316,7 @@
                 placeholder.classList.add('hidden');
                 btnPlayPause.disabled = false;
                 btnResetToStart.disabled = false; // [改善] 有効化
+                btnResetToEnd.disabled = false;   // 【追加】有効化
                 btnToggleLoop.disabled = false;
                 
                 player.addEventListener('loadedmetadata', () => {
