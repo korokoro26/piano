@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ピアノ反復練習アプリ</title>
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Apple HIGに準拠したシステムフォントとスムーズなアニメーション */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* スライダーやボタンのホバー・アクティブ時の滑らかな変化 */
+        .transition-all {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col antialiased">
+
+    <!-- ヘッダー（Appleスタイルのシンプルかつ機能的なナビゲーション） -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+                <i data-lucide="music" class="w-6 h-6"></i>
+            </div>
+            <h1 class="text-xl font-semibold tracking-tight">ピアノ反復練習</h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <!-- 動画読み込み用のカスタムボタン（HIG準拠のアクセシブルなデザイン） -->
+            <label class="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white px-4 py-2.5 rounded-xl font-medium cursor-pointer transition-all shadow-sm">
+                <i data-lucide="upload" class="w-5 h-5"></i>
+                <span>動画を読み込む</span>
+                <input type="file" id="videoFile" accept="video/*" class="hidden">
+            </label>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ（iPadの譜面台配置を想定した2カラム/1カラムレイアウト） -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- 左側：ビデオプレイヤー領域（メイン視覚要素） -->
+        <div class="lg:col-span-2 flex flex-col space-y-4">
+            <!-- [改善] タッチによる再生/一時停止がしやすいよう、cursor-pointerを追加 -->
+            <div id="videoContainer" class="bg-black rounded-2xl overflow-hidden shadow-lg aspect-video w-full flex items-center justify-center relative border border-gray-200 cursor-pointer select-none">
+                <!-- 初期状態のプレースホルダー -->
+                <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
+                    <i data-lucide="video" class="w-16 h-16 mb-4 text-gray-300"></i>
+                    <p class="text-lg font-medium text-gray-300">動画が選択されていません</p>
+                    <p class="text-sm text-gray-500 mt-1">右上のボタンから練習したいお手本動画を読み込んでください</p>
+                </div>
+                <!-- ビデオ要素本体 -->
+                <video id="player" class="w-full h-full hidden" playsinline></video>
+                
+                <!-- カウントダウン / リードイン オーバーレイ -->
+                <div id="countdownOverlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center hidden backdrop-blur-sm">
+                    <div class="text-white text-center animate-bounce">
+                        <p class="text-sm uppercase tracking-widest text-blue-400 font-bold mb-2">Ready</p>
+                        <div id="countdownNumber" class="text-7xl font-bold tracking-tighter">3</div>
+                    </div>
+                </div>
+
+                <!-- [改善] 動画エリア内の中央に配置する大型でわかりやすい再生/一時停止UIボタン（非再生時やタップ時に一時表示） -->
+                <div id="centerPlayButton" class="absolute p-5 bg-white/90 backdrop-blur-xs text-gray-900 rounded-full shadow-xl transition-all scale-100 opacity-0 pointer-events-none">
+                    <i data-lucide="play" id="iconCenter" class="w-10 h-10"></i>
+                </div>
+            </div>
+
+            <!-- [改善] プレイヤーコントロール（コントロール類を集約・強化） -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                    <!-- [改善] 視認性を大きく向上させたメインの再生・一時停止ボタン -->
+                    <button id="btnPlayPause" class="p-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl transition-all shadow-xs flex items-center justify-center" disabled>
+                        <i data-lucide="play" id="iconPlayPause" class="w-6 h-6"></i>
+                    </button>
+                    <!-- [改善] ループの最初（開始秒数）に即座に巻き戻して再開するボタン -->
+                    <button id="btnResetToStart" class="p-3.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="ループの最初に戻る" disabled>
+                        <i data-lucide="chevrons-left" class="w-6 h-6"></i>
+                    </button>
+                    <span id="currentTimeDisplay" class="font-mono text-sm text-gray-500 pl-2">00:00 / 00:00</span>
+                </div>
+                <div id="loopStatusBadge" class="self-start sm:self-auto px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-semibold tracking-wide uppercase hidden">
+                    ループ無効
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：コントロールパネル（クリップ指定・速度設定・リードイン） -->
+        <div class="space-y-6">
+            <!-- クリップ設定セクション -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-4">
+                <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
+                    <i data-lucide="scissors" class="w-5 h-5 text-blue-600"></i>
+                    <span>クリップ範囲指定</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">開始秒数</label>
+                        <div class="relative">
+                            <input type="number" id="startTime" step="0.1" min="0" value="0" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 font-mono text-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                            <button id="btnSetStart" class="absolute right-2 top-1.5 px-2 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">終了秒数</label>
+                        <div class="relative">
+                            <input type="number" id="endTime" step="0.1" min="0" value="0" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 font-mono text-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                            <button id="btnSetEnd" class="absolute right-2 top-1.5 px-2 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex space-x-3 pt-2">
+                    <button id="btnToggleLoop" class="flex-1 py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-all flex items-center justify-center space-x-2" disabled>
+                        <i data-lucide="repeat" class="w-5 h-5"></i>
+                        <span>ループを有効化</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 練習アシスト設定（速度・リードイン） -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-5">
+                <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
+                    <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
+                    <span>練習アシスト設定</span>
+                </h2>
+                
+                <!-- 再生速度（タップしやすいセグメントコントロール風） -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-2">再生速度 (テンポ)</label>
+                    <div class="grid grid-cols-4 gap-2 bg-gray-100 p-1 rounded-xl">
+                        <button data-speed="0.5" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.5x</button>
+                        <button data-speed="0.75" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.75x</button>
+                        <button data-speed="1.0" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">1.0x</button>
+                        <button data-speed="1.25" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1.25x</button>
+                    </div>
+                </div>
+
+                <!-- [改善] リードイン余白設定（スライダーから、直感的なセグメントボタンUIへ全面刷新） -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-xs font-medium text-gray-500">リードイン（巻き戻り時の待機余白）</label>
+                    </div>
+                    <div class="grid grid-cols-6 gap-1 bg-gray-100 p-1 rounded-xl" id="leadinBtnContainer">
+                        <button data-leadin="0" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">なし</button>
+                        <button data-leadin="1" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1秒</button>
+                        <button data-leadin="2" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">2秒</button>
+                        <button data-leadin="3" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">3秒</button>
+                        <button data-leadin="4" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">4秒</button>
+                        <button data-leadin="5" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">5秒</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター（控えめなバージョン表記：更新に伴いv1.1.0へインクリメント） -->
+    <footer class="py-4 px-6 border-t border-gray-200 flex justify-between items-center bg-white text-xs text-gray-400">
+        <p>© 2026 ピアノ反復練習アプリ</p>
+        <p class="font-mono opacity-60">v1.1.0</p>
+    </footer>
+
+    <!-- アプリケーション・ロジック -->
+    <script>
+        // DOM要素の取得
+        const videoFile = document.getElementById('videoFile');
+        const player = document.getElementById('player');
+        const videoContainer = document.getElementById('videoContainer'); // [改善] コンテナ要素
+        const placeholder = document.getElementById('placeholder');
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const iconPlayPause = document.getElementById('iconPlayPause');
+        const btnResetToStart = document.getElementById('btnResetToStart'); // [改善] 最初に戻るボタン
+        const centerPlayButton = document.getElementById('centerPlayButton'); // [改善] 中央再生表示
+        const iconCenter = document.getElementById('iconCenter');
+        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+        const startTimeInput = document.getElementById('startTime');
+        const endTimeInput = document.getElementById('endTime');
+        const btnSetStart = document.getElementById('btnSetStart');
+        const btnSetEnd = document.getElementById('btnSetEnd');
+        const btnToggleLoop = document.getElementById('btnToggleLoop');
+        const loopStatusBadge = document.getElementById('loopStatusBadge');
+        const leadinButtons = document.querySelectorAll('.leadin-btn'); // [改善] スライダーからボタン配列へ変更
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const countdownNumber = document.getElementById('countdownNumber');
+        const speedButtons = document.querySelectorAll('.speed-btn');
+
+        // アプリケーション状態の管理
+        let isLoopEnabled = false;
+        let isCountingDown = false;
+        let countdownInterval = null;
+        let currentLeadinValue = 3; // [改善] リードインの秒数値を状態として保持
+        let centerBtnTimeout = null;
+
+        // localStorageからの設定復元
+        function loadSettings() {
+            const savedStartTime = localStorage.getItem('piano_startTime');
+            const savedEndTime = localStorage.getItem('piano_endTime');
+            const savedLeadin = localStorage.getItem('piano_leadin');
+            const savedLoop = localStorage.getItem('piano_loop');
+            const savedSpeed = localStorage.getItem('piano_speed');
+
+            if (savedStartTime !== null) startTimeInput.value = savedStartTime;
+            if (savedEndTime !== null) endTimeInput.value = savedEndTime;
+            if (savedLeadin !== null) {
+                currentLeadinValue = parseInt(savedLeadin);
+                setLeadinUI(currentLeadinValue);
+            }
+            if (savedLoop === 'true') {
+                isLoopEnabled = true;
+                updateLoopUI();
+            }
+            if (savedSpeed !== null) {
+                setPlaybackSpeed(parseFloat(savedSpeed));
+            }
+        }
+
+        // 設定の保存
+        function saveSettings() {
+            localStorage.setItem('piano_startTime', startTimeInput.value);
+            localStorage.setItem('piano_endTime', endTimeInput.value);
+            localStorage.setItem('piano_leadin', currentLeadinValue);
+            localStorage.setItem('piano_loop', isLoopEnabled);
+            const activeSpeed = document.querySelector('.speed-btn.bg-white')?.dataset.speed || '1.0';
+            localStorage.setItem('piano_speed', activeSpeed);
+        }
+
+        // 時間フォーマット変換 (00:00形式)
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return "00:00";
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 再生・一時停止の切り替え
+        function togglePlayPause() {
+            if (player.src === "" || isCountingDown) return;
+            if (player.paused) {
+                player.play();
+            } else {
+                player.pause();
+            }
+            showCenterFeedback(); // [改善] 中央に視覚的フィードバックを提示
+        }
+
+        // [改善] 動画タッチ/再生切り替え時の中央ボタンアニメーション表示
+        function showCenterFeedback() {
+            if (player.paused) {
+                iconCenter.setAttribute('data-lucide', 'pause');
+            } else {
+                iconCenter.setAttribute('data-lucide', 'play');
+            }
+            lucide.createIcons();
+
+            clearTimeout(centerBtnTimeout);
+            centerPlayButton.classList.remove('opacity-0', 'scale-90');
+            centerPlayButton.classList.add('opacity-100', 'scale-110');
+
+            centerBtnTimeout = setTimeout(() => {
+                centerPlayButton.classList.remove('opacity-100', 'scale-110');
+                centerPlayButton.classList.add('opacity-0', 'scale-90');
+            }, 500);
+        }
+
+        // [改善] ループの最初（指定した開始秒数）に巻き戻す処理
+        function resetToLoopStart() {
+            if (player.src === "" || isCountingDown) return;
+            const start = parseFloat(startTimeInput.value) || 0;
+            
+            if (player.paused) {
+                player.currentTime = start;
+                updateTimeDisplay();
+            } else {
+                player.pause();
+                triggerLeadin(start);
+            }
+        }
+
+        // 再生状態に応じたUI更新
+        player.addEventListener('play', () => {
+            iconPlayPause.setAttribute('data-lucide', 'pause');
+            lucide.createIcons();
+        });
+
+        player.addEventListener('pause', () => {
+            iconPlayPause.setAttribute('data-lucide', 'play');
+            lucide.createIcons();
+        });
+
+        // [改善] 動画エリア自体のタッチ・クリックイベント処理
+        videoContainer.addEventListener('click', (e) => {
+            // まだ動画がロードされていない場合は何もしない
+            if (player.classList.contains('hidden')) return;
+            togglePlayPause();
+        });
+
+        // [改善] 最初に戻るボタンのイベント登録
+        btnResetToStart.addEventListener('click', (e) => {
+            e.stopPropagation(); // コンテナのクリック発火を防ぐ
+            resetToLoopStart();
+        });
+
+        // 動画ファイル読み込み処理
+        videoFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const fileURL = URL.createObjectURL(file);
+                player.src = fileURL;
+                player.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                btnPlayPause.disabled = false;
+                btnResetToStart.disabled = false; // [改善] 有効化
+                btnToggleLoop.disabled = false;
+                
+                player.addEventListener('loadedmetadata', () => {
+                    if (parseFloat(endTimeInput.value) === 0 || parseFloat(endTimeInput.value) > player.duration) {
+                        endTimeInput.value = player.duration.toFixed(1);
+                    }
+                    endTimeInput.max = player.duration;
+                    startTimeInput.max = player.duration;
+                    updateTimeDisplay();
+                    saveSettings();
+                }, { once: true });
+            }
+        });
+
+        // 時間表示とループ制御ロジック
+        function updateTimeDisplay() {
+            currentTimeDisplay.textContent = `${formatTime(player.currentTime)} / ${formatTime(player.duration)}`;
+        }
+
+        player.addEventListener('timeupdate', () => {
+            if (isCountingDown) return;
+            updateTimeDisplay();
+
+            const start = parseFloat(startTimeInput.value) || 0;
+            const end = parseFloat(endTimeInput.value) || player.duration;
+
+            if (isLoopEnabled && player.currentTime >= end) {
+                player.pause();
+                triggerLeadin(start);
+            }
+        });
+
+        // リードイン（カウントダウン）処理
+        function triggerLeadin(targetStartTime) {
+            const leadinDuration = currentLeadinValue;
+            
+            if (leadinDuration === 0) {
+                player.currentTime = targetStartTime;
+                player.play();
+                return;
+            }
+
+            isCountingDown = true;
+            countdownOverlay.classList.remove('hidden');
+            let timeLeft = leadinDuration;
+            countdownNumber.textContent = timeLeft;
+
+            player.currentTime = targetStartTime;
+
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    clearInterval(countdownInterval);
+                    countdownOverlay.classList.add('hidden');
+                    isCountingDown = false;
+                    player.play();
+                } else {
+                    countdownNumber.textContent = timeLeft;
+                }
+            }, 1000);
+        }
+
+        // 現在再生位置を設定値にコピー
+        btnSetStart.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startTimeInput.value = player.currentTime.toFixed(1);
+            validateInputs();
+            saveSettings();
+        });
+
+        btnSetEnd.addEventListener('click', (e) => {
+            e.stopPropagation();
+            endTimeInput.value = player.currentTime.toFixed(1);
+            validateInputs();
+            saveSettings();
+        });
+
+        // バリデーションチェック
+        function validateInputs() {
+            let start = parseFloat(startTimeInput.value) || 0;
+            let end = parseFloat(endTimeInput.value) || 0;
+
+            if (start < 0) startTimeInput.value = 0;
+            if (end > player.duration) endTimeInput.value = player.duration.toFixed(1);
+            
+            if (start >= end && end > 0) {
+                startTimeInput.value = (end - 1 < 0 ? 0 : end - 1).toFixed(1);
+            }
+        }
+
+        startTimeInput.addEventListener('change', () => { validateInputs(); saveSettings(); });
+        endTimeInput.addEventListener('change', () => { validateInputs(); saveSettings(); });
+
+        // ループ有効・無効の切り替え
+        btnToggleLoop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isLoopEnabled = !isLoopEnabled;
+            updateLoopUI();
+            saveSettings();
+        });
+
+        function updateLoopUI() {
+            if (isLoopEnabled) {
+                btnToggleLoop.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                btnToggleLoop.classList.add('bg-blue-100', 'text-blue-700', 'hover:bg-blue-200', 'font-semibold');
+                loopStatusBadge.textContent = "ループ有効";
+                loopStatusBadge.classList.remove('bg-gray-100', 'text-gray-600', 'hidden');
+                loopStatusBadge.classList.add('bg-blue-100', 'text-blue-700');
+            } else {
+                btnToggleLoop.classList.remove('bg-blue-100', 'text-blue-700', 'hover:bg-blue-200', 'font-semibold');
+                btnToggleLoop.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+                loopStatusBadge.textContent = "ループ無効";
+                loopStatusBadge.classList.remove('bg-blue-100', 'text-blue-700');
+                loopStatusBadge.classList.add('bg-gray-100', 'text-gray-600', 'hidden');
+                
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                    countdownOverlay.classList.add('hidden');
+                    isCountingDown = false;
+                }
+            }
+        }
+
+        // [改善] リードインボタンのUIアクティブ状態を切り替える関数
+        function setLeadinUI(leadinValue) {
+            currentLeadinValue = leadinValue;
+            leadinButtons.forEach(btn => {
+                if (parseInt(btn.dataset.leadin) === leadinValue) {
+                    btn.classList.add('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
+                    btn.classList.remove('text-gray-600', 'hover:bg-white/50');
+                } else {
+                    btn.classList.remove('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
+                    btn.classList.add('text-gray-600', 'hover:bg-white/50');
+                }
+            });
+        }
+
+        // [改善] リードインボタンのクリックイベント登録
+        leadinButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const leadin = parseInt(e.currentTarget.dataset.leadin);
+                setLeadinUI(leadin);
+                saveSettings();
+            });
+        });
+
+        // 再生速度変更処理
+        function setPlaybackSpeed(speed) {
+            player.playbackRate = speed;
+            speedButtons.forEach(btn => {
+                if (parseFloat(btn.dataset.speed) === speed) {
+                    btn.classList.add('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
+                    btn.classList.remove('text-gray-600', 'hover:bg-white/50');
+                } else {
+                    btn.classList.remove('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
+                    btn.classList.add('text-gray-600', 'hover:bg-white/50');
+                }
+            });
+        }
+
+        speedButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const speed = parseFloat(e.currentTarget.dataset.speed);
+                setPlaybackSpeed(speed);
+                saveSettings();
+            });
+        });
+
+        // コントロール類のイベント登録
+        btnPlayPause.addEventListener('click', (e) => {
+            e.stopPropagation(); // コンテナのクリック発火を防ぐ
+            togglePlayPause();
+        });
+
+        // ページロード時の初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
