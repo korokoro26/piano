@@ -2,240 +2,656 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>ピアノ反復練習アプリ</title>
+    <!-- PWA設定（iOS / Android ホーム画面追加対応） -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ピアノ練習">
+    <meta name="theme-color" content="#ffffff">
+    <link id="pwaManifest" rel="manifest" href="">
+
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        /* Apple HIGに準拠したシステムフォントとスムーズなアニメーション */
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            -webkit-tap-highlight-color: transparent;
+        /* Apple HIG準拠のシステムフォント・操作性・セーフエリア対応 */
+        :root {
+            --sat: env(safe-area-inset-top, 0px);
+            --sab: env(safe-area-inset-bottom, 0px);
+            --sal: env(safe-area-inset-left, 0px);
+            --sar: env(safe-area-inset-right, 0px);
         }
-        /* スライダーやボタンのホバー・アクティブ時の滑らかな変化 */
+
+        html, body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation; /* ダブルタップズームを無効化 */
+            user-select: none; /* 長押しテキスト選択を無効化 */
+            -webkit-user-select: none;
+        }
+
+        /* 入力フォーム内のみテキスト選択を許可 */
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* セーフエリアを考慮したヘッダー・フッター余白 */
+        header {
+            padding-top: calc(0.75rem + var(--sat));
+            padding-left: calc(1rem + var(--sal));
+            padding-right: calc(1rem + var(--sar));
+        }
+
+        footer {
+            padding-bottom: calc(1rem + var(--sab));
+            padding-left: calc(1rem + var(--sal));
+            padding-right: calc(1rem + var(--sar));
+        }
+
         .transition-all {
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* チャプター一覧のカスタムスクロールバー */
+        .chapter-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chapter-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
         }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col antialiased">
 
-    <header class="bg-white/80 backdrop-blur-md border-b border-gray-200 sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
-        <div class="flex items-center space-x-3">
-            <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
-                <i data-lucide="music" class="w-6 h-6"></i>
+    <!-- ヘッダー -->
+    <header class="bg-white/85 backdrop-blur-md border-b border-gray-200 sticky top-0 z-40 pb-3 flex justify-between items-center gap-3">
+        <div class="flex items-center space-x-3 min-w-0">
+            <div class="bg-blue-600 text-white p-2 rounded-xl shadow-xs shrink-0">
+                <i data-lucide="music" class="w-5 h-5"></i>
             </div>
-            <h1 class="text-xl font-semibold tracking-tight">ピアノ反復練習</h1>
+            <div class="min-w-0">
+                <h1 class="text-lg font-semibold tracking-tight truncate">ピアノ反復練習</h1>
+                <!-- 読み込み済み動画名バッジ -->
+                <div id="videoMetaBadge" class="hidden items-center space-x-1.5 text-xs text-gray-500 truncate">
+                    <span id="videoFileName" class="truncate max-w-[160px] sm:max-w-[260px]"></span>
+                    <button id="btnDeleteVideo" class="text-gray-400 hover:text-red-500 p-1 rounded-md transition-all" title="保存済み動画を削除">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
         </div>
-        <div class="flex items-center space-x-4">
-            <label class="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white px-4 py-2.5 rounded-xl font-medium cursor-pointer transition-all shadow-sm">
-                <i data-lucide="upload" class="w-5 h-5"></i>
-                <span>動画を読み込む</span>
+
+        <div class="flex items-center space-x-2 shrink-0">
+            <label class="min-h-[44px] flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white px-4 py-2 rounded-xl font-medium cursor-pointer transition-all shadow-xs text-sm">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>動画読込</span>
                 <input type="file" id="videoFile" accept="video/*" class="hidden">
             </label>
         </div>
     </header>
 
+    <!-- メインコンテンツ -->
     <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
+        <!-- 左カラム：動画プレイヤー＆操作コントロール -->
         <div class="lg:col-span-2 flex flex-col space-y-4">
-            <div id="videoContainer" class="bg-black rounded-2xl overflow-hidden shadow-lg aspect-video w-full flex items-center justify-center relative border border-gray-200 cursor-pointer select-none">
+            <!-- 動画表示エリア -->
+            <div id="videoContainer" class="bg-black rounded-2xl overflow-hidden shadow-lg aspect-video w-full flex items-center justify-center relative border border-gray-200 cursor-pointer">
+                <!-- 未読み込み時のプレースホルダー -->
                 <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
-                    <i data-lucide="video" class="w-16 h-16 mb-4 text-gray-300"></i>
-                    <p class="text-lg font-medium text-gray-300">動画が選択されていません</p>
-                    <p class="text-sm text-gray-500 mt-1">右上のボタンから練習したいお手本動画を読み込んでください</p>
+                    <i data-lucide="video" class="w-14 h-14 mb-3 text-gray-500"></i>
+                    <p class="text-base font-medium text-gray-300">動画を読み込んで開始</p>
                 </div>
+
+                <!-- 読み込み・保存中ローディング表示 -->
+                <div id="loadingOverlay" class="absolute inset-0 bg-black/70 backdrop-blur-xs flex-col items-center justify-center text-white hidden z-20">
+                    <div class="w-8 h-8 border-3 border-white/30 border-t-blue-400 rounded-full animate-spin mb-3"></div>
+                    <p id="loadingText" class="text-sm font-medium text-gray-200">処理中...</p>
+                </div>
+
                 <video id="player" class="w-full h-full hidden" playsinline></video>
-                
-                <div id="countdownOverlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center hidden backdrop-blur-sm">
+
+                <!-- リードイン（カウントダウン）オーバーレイ -->
+                <div id="countdownOverlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center hidden backdrop-blur-xs z-10">
                     <div class="text-white text-center animate-bounce">
-                        <p class="text-sm uppercase tracking-widest text-blue-400 font-bold mb-2">Ready</p>
+                        <p class="text-xs uppercase tracking-widest text-blue-400 font-bold mb-1">Ready</p>
                         <div id="countdownNumber" class="text-7xl font-bold tracking-tighter">3</div>
                     </div>
                 </div>
 
-                <div id="centerPlayButton" class="absolute p-5 bg-white/90 backdrop-blur-xs text-gray-900 rounded-full shadow-xl transition-all scale-100 opacity-0 pointer-events-none">
-                    <i data-lucide="play" id="iconCenter" class="w-10 h-10"></i>
+                <!-- 中央再生・一時停止フィードバックアイコン -->
+                <div id="centerPlayButton" class="absolute p-5 bg-white/90 backdrop-blur-xs text-gray-900 rounded-full shadow-xl transition-all scale-90 opacity-0 pointer-events-none z-10">
+                    <i data-lucide="play" id="iconCenter" class="w-9 h-9"></i>
                 </div>
             </div>
 
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-center space-x-3">
-                    <button id="btnPlayPause" class="p-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl transition-all shadow-xs flex items-center justify-center" disabled>
-                        <i data-lucide="play" id="iconPlayPause" class="w-6 h-6"></i>
-                    </button>
-                    <button id="btnResetToStart" class="p-3.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="ループの最初に戻る" disabled>
-                        <i data-lucide="chevrons-left" class="w-6 h-6"></i>
-                    </button>
-                    <button id="btnResetToEnd" class="p-3.5 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="ループの最後に行く" disabled>
-                        <i data-lucide="chevrons-right" class="w-6 h-6"></i>
-                    </button>
-                    <span id="currentTimeDisplay" class="font-mono text-sm text-gray-500 pl-2">00:00 / 00:00</span>
+            <!-- シークバー＆コントロールバー -->
+            <div class="bg-white p-4 rounded-2xl shadow-xs border border-gray-200 space-y-3">
+                <!-- カスタムシークバー（チャプターマーカー・リピート範囲ハイライト付き） -->
+                <div class="px-1 pt-1">
+                    <div id="seekBarContainer" class="relative h-8 flex items-center cursor-pointer touch-none">
+                        <!-- ベースレール -->
+                        <div class="w-full h-2 bg-gray-200 rounded-full relative overflow-hidden">
+                            <!-- リピート中のチャプター範囲ハイライト -->
+                            <div id="loopRangeHighlight" class="absolute top-0 bottom-0 bg-blue-200 hidden"></div>
+                            <!-- 現在の再生進捗バー -->
+                            <div id="progressBar" class="absolute top-0 bottom-0 left-0 bg-blue-600 rounded-full w-0"></div>
+                        </div>
+                        <!-- チャプター境界マーカー格納用 -->
+                        <div id="chapterMarkers" class="absolute inset-x-0 top-1/2 -translate-y-1/2 h-3 pointer-events-none"></div>
+                        <!-- つまみ（サム） -->
+                        <div id="seekThumb" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-white border-2 border-blue-600 rounded-full shadow-sm pointer-events-none left-0"></div>
+                    </div>
                 </div>
-                <div id="loopStatusBadge" class="self-start sm:self-auto px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-semibold tracking-wide uppercase hidden">
-                    ループ無効
+
+                <!-- 再生操作ボタン群 -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2">
+                        <button id="btnPlayPause" class="min-w-[44px] min-h-[44px] px-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-40 text-white rounded-xl transition-all shadow-xs flex items-center justify-center" disabled title="再生 / 一時停止">
+                            <i data-lucide="play" id="iconPlayPause" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btnResetToStart" class="min-w-[44px] min-h-[44px] px-3 bg-gray-100 hover:bg-gray-200 active:scale-95 disabled:opacity-40 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="開始位置に戻る" disabled>
+                            <i data-lucide="chevrons-left" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btnResetToEnd" class="min-w-[44px] min-h-[44px] px-3 bg-gray-100 hover:bg-gray-200 active:scale-95 disabled:opacity-40 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="終了位置へ進む" disabled>
+                            <i data-lucide="chevrons-right" class="w-5 h-5"></i>
+                        </button>
+                        <span id="currentTimeDisplay" class="font-mono text-sm text-gray-600 pl-2 tabular-nums">00:00 / 00:00</span>
+                    </div>
+
+                    <!-- リピート状態バッジ（タップでリピート解除） -->
+                    <button id="loopStatusBadge" class="hidden min-h-[36px] px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold flex items-center space-x-1.5 transition-all" title="タップでリピート解除">
+                        <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                        <span id="loopStatusText">リピート中</span>
+                        <i data-lucide="x" class="w-3.5 h-3.5 opacity-70"></i>
+                    </button>
                 </div>
             </div>
         </div>
 
+        <!-- 右カラム：チャプター管理＆練習アシスト設定 -->
         <div class="space-y-6">
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-4">
-                <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
-                    <i data-lucide="scissors" class="w-5 h-5 text-blue-600"></i>
-                    <span>クリップ範囲指定</span>
-                </h2>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">開始秒数</label>
-                        <div class="relative">
-                            <input type="number" id="startTime" step="0.1" min="0" value="0" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 font-mono text-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
-                            <button id="btnSetStart" class="absolute right-2 top-1.5 px-2 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">終了秒数</label>
-                        <div class="relative">
-                            <input type="number" id="endTime" step="0.1" min="0" value="0" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 font-mono text-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
-                            <button id="btnSetEnd" class="absolute right-2 top-1.5 px-2 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
-                        </div>
+
+            <!-- チャプター管理カード -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                    <h2 class="text-base font-semibold flex items-center space-x-2">
+                        <i data-lucide="list-video" class="w-5 h-5 text-blue-600"></i>
+                        <span>チャプター</span>
+                        <span id="chapterCountBadge" class="text-xs font-mono bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <div class="flex items-center space-x-1.5">
+                        <!-- 現在位置までをワンタップで区切るボタン -->
+                        <button id="btnQuickSplit" class="min-h-[44px] px-3 bg-gray-100 hover:bg-gray-200 active:scale-95 disabled:opacity-40 text-gray-700 rounded-xl text-xs font-medium flex items-center space-x-1 transition-all" disabled title="現在位置でチャプターを切り出す">
+                            <i data-lucide="scissors" class="w-4 h-4 text-blue-600"></i>
+                            <span>ここで区切る</span>
+                        </button>
+                        <!-- 手動でチャプターを追加するボタン -->
+                        <button id="btnOpenAddModal" class="min-w-[44px] min-h-[44px] px-3 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-40 text-white rounded-xl text-xs font-medium flex items-center justify-center space-x-1 transition-all shadow-xs" disabled title="チャプターを手動追加">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">追加</span>
+                        </button>
                     </div>
                 </div>
-                <div class="flex space-x-3 pt-2">
-                    <button id="btnToggleLoop" class="flex-1 py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-all flex items-center justify-center space-x-2" disabled>
-                        <i data-lucide="repeat" class="w-5 h-5"></i>
-                        <span>ループを有効化</span>
-                    </button>
+
+                <!-- チャプター一覧 -->
+                <div id="chapterList" class="space-y-2 max-h-[380px] overflow-y-auto chapter-scroll pr-1">
+                    <!-- JSで動的に描画 -->
                 </div>
             </div>
 
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-5">
-                <h2 class="text-lg font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
+            <!-- 練習アシスト設定カード（既存機能） -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-200 space-y-5">
+                <h2 class="text-base font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
                     <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
-                    <span>練習アシスト設定</span>
+                    <span>練習アシスト</span>
                 </h2>
-                
+
+                <!-- 再生速度 -->
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-2">再生速度 (テンポ)</label>
-                    <div class="grid grid-cols-4 gap-2 bg-gray-100 p-1 rounded-xl">
-                        <button data-speed="0.5" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.5x</button>
-                        <button data-speed="0.75" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.75x</button>
-                        <button data-speed="1.0" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">1.0x</button>
-                        <button data-speed="1.25" class="speed-btn py-2 text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1.25x</button>
+                    <label class="block text-xs font-medium text-gray-500 mb-2">再生速度</label>
+                    <div class="grid grid-cols-4 gap-1.5 bg-gray-100 p-1 rounded-xl">
+                        <button data-speed="0.5" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.5x</button>
+                        <button data-speed="0.75" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.75x</button>
+                        <button data-speed="1.0" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">1.0x</button>
+                        <button data-speed="1.25" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1.25x</button>
                     </div>
                 </div>
 
+                <!-- リードイン（巻き戻り待機秒数） -->
                 <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <label class="text-xs font-medium text-gray-500">リードイン（巻き戻り時の待機余白）</label>
-                    </div>
+                    <label class="block text-xs font-medium text-gray-500 mb-2">リードイン（待機余白）</label>
                     <div class="grid grid-cols-6 gap-1 bg-gray-100 p-1 rounded-xl" id="leadinBtnContainer">
-                        <button data-leadin="0" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">なし</button>
-                        <button data-leadin="1" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1秒</button>
-                        <button data-leadin="2" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">2秒</button>
-                        <button data-leadin="3" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">3秒</button>
-                        <button data-leadin="4" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">4秒</button>
-                        <button data-leadin="5" class="leadin-btn py-2 text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">5秒</button>
+                        <button data-leadin="0" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">なし</button>
+                        <button data-leadin="1" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1秒</button>
+                        <button data-leadin="2" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">2秒</button>
+                        <button data-leadin="3" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">3秒</button>
+                        <button data-leadin="4" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">4秒</button>
+                        <button data-leadin="5" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">5秒</button>
                     </div>
                 </div>
             </div>
+
         </div>
     </main>
 
-    <footer class="py-4 px-6 border-t border-gray-200 flex justify-between items-center bg-white text-xs text-gray-400">
-        <p>© 2026 ピアノ反復練習アプリ</p>
-        <p class="font-mono opacity-60">v1.1.0</p>
+    <!-- フッター（視認性の低いバージョン表示） -->
+    <footer class="py-3 border-t border-gray-200 flex justify-between items-center bg-white text-xs text-gray-400">
+        <p>© 2026 ピアノ反復練習</p>
+        <p class="font-mono opacity-40">v1.2.0</p>
     </footer>
 
+    <!-- チャプター作成・編集モーダル（モーダル外タップで閉じる） -->
+    <div id="chapterModal" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div id="chapterModalContent" class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 id="modalTitle" class="text-base font-semibold text-gray-900">チャプターを追加</h3>
+                <button id="btnCloseModal" class="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-xl transition-all" title="閉じる">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="editChapterId">
+
+                <div>
+                    <label for="chapterTitleInput" class="block text-xs font-medium text-gray-500 mb-1.5">チャプター名</label>
+                    <input type="text" id="chapterTitleInput" placeholder="例：イントロ、サビ右手" class="w-full min-h-[44px] bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="chapterStartInput" class="block text-xs font-medium text-gray-500 mb-1.5">開始（秒）</label>
+                        <div class="relative">
+                            <input type="number" id="chapterStartInput" step="0.1" min="0" value="0" class="w-full min-h-[44px] bg-gray-50 border border-gray-300 rounded-xl pl-3 pr-16 py-2 font-mono text-base focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                            <button type="button" id="btnModalSetStart" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="chapterEndInput" class="block text-xs font-medium text-gray-500 mb-1.5">終了（秒）</label>
+                        <div class="relative">
+                            <input type="number" id="chapterEndInput" step="0.1" min="0" value="0" class="w-full min-h-[44px] bg-gray-50 border border-gray-300 rounded-xl pl-3 pr-16 py-2 font-mono text-base focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                            <button type="button" id="btnModalSetEnd" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-xs rounded-lg shadow-2xs font-medium">現在値</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- バリデーションエラーメッセージ表示欄 -->
+                <p id="modalError" class="text-xs text-red-600 hidden"></p>
+            </div>
+
+            <div class="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end space-x-2">
+                <button type="button" id="btnCancelModal" class="min-h-[44px] px-4 py-2 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl text-sm font-medium transition-all">
+                    キャンセル
+                </button>
+                <button type="button" id="btnSaveChapter" class="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-sm font-medium transition-all shadow-xs">
+                    保存
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // DOM要素の取得
+        /* =========================================================
+         * 1. PWA Manifestの動的生成（単一ファイルPWA対応）
+         * ========================================================= */
+        (function setupPWAManifest() {
+            const manifest = {
+                name: "ピアノ反復練習アプリ",
+                short_name: "ピアノ練習",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#f9fafb",
+                theme_color: "#2563eb",
+                icons: [
+                    {
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%232563eb'/%3E%3Cpath d='M72 132a18 18 0 1 1-12-17V64l72-14v65a18 18 0 1 1-12-17V65l-48 9v58z' fill='%23ffffff'/%3E%3C/svg%3E",
+                        sizes: "192x192",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            document.getElementById('pwaManifest').href = URL.createObjectURL(blob);
+        })();
+
+        /* =========================================================
+         * 2. IndexedDB ラッパー（動画Blob・チャプター・設定の永続化）
+         * ========================================================= */
+        const DB_NAME = 'PianoPracticeAppDB';
+        const DB_VERSION = 1;
+        let dbInstance = null;
+
+        // IndexedDBを開く
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                if (dbInstance) return resolve(dbInstance);
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    // 動画ファイル保存用ストア
+                    if (!db.objectStoreNames.contains('videos')) {
+                        db.createObjectStore('videos', { keyPath: 'id' });
+                    }
+                    // チャプター一覧保存用ストア
+                    if (!db.objectStoreNames.contains('chapters')) {
+                        db.createObjectStore('chapters', { keyPath: 'id' });
+                    }
+                    // アプリ設定保存用ストア
+                    if (!db.objectStoreNames.contains('settings')) {
+                        db.createObjectStore('settings', { keyPath: 'key' });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    dbInstance = event.target.result;
+                    resolve(dbInstance);
+                };
+
+                request.onerror = (event) => {
+                    const err = event.target.error;
+                    alert(`データベースの起動に失敗しました。\n理由: ${err?.message || '不明なエラー'}`);
+                    reject(err);
+                };
+            });
+        }
+
+        // データの保存（Create / Update）
+        async function dbPut(storeName, value) {
+            try {
+                const db = await openDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const store = tx.objectStore(storeName);
+                    const req = store.put(value);
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                alert(`データの保存に失敗しました（容量不足などの可能性があります）。\n理由: ${err?.message || err}`);
+                throw err;
+            }
+        }
+
+        // 単一データの取得（Read）
+        async function dbGet(storeName, key) {
+            try {
+                const db = await openDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readonly');
+                    const store = tx.objectStore(storeName);
+                    const req = store.get(key);
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                alert(`データの読み込みに失敗しました。\n理由: ${err?.message || err}`);
+                throw err;
+            }
+        }
+
+        // 全データの取得（Read All）
+        async function dbGetAll(storeName) {
+            try {
+                const db = await openDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readonly');
+                    const store = tx.objectStore(storeName);
+                    const req = store.getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                alert(`一覧データの読み込みに失敗しました。\n理由: ${err?.message || err}`);
+                throw err;
+            }
+        }
+
+        // 単一データの削除（Delete）
+        async function dbDelete(storeName, key) {
+            try {
+                const db = await openDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const store = tx.objectStore(storeName);
+                    const req = store.delete(key);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                alert(`データの削除に失敗しました。\n理由: ${err?.message || err}`);
+                throw err;
+            }
+        }
+
+        /* =========================================================
+         * 3. DOM要素・状態管理
+         * ========================================================= */
         const videoFile = document.getElementById('videoFile');
+        const videoMetaBadge = document.getElementById('videoMetaBadge');
+        const videoFileName = document.getElementById('videoFileName');
+        const btnDeleteVideo = document.getElementById('btnDeleteVideo');
+
         const player = document.getElementById('player');
-        const videoContainer = document.getElementById('videoContainer'); // [改善] コンテナ要素
+        const videoContainer = document.getElementById('videoContainer');
         const placeholder = document.getElementById('placeholder');
-        const btnPlayPause = document.getElementById('btnPlayPause');
-        const iconPlayPause = document.getElementById('iconPlayPause');
-        const btnResetToStart = document.getElementById('btnResetToStart'); // [改善] 最初に戻るボタン
-        const btnResetToEnd = document.getElementById('btnResetToEnd'); // 【追加】最後に行くボタン
-        const centerPlayButton = document.getElementById('centerPlayButton'); // [改善] 中央再生表示
-        const iconCenter = document.getElementById('iconCenter');
-        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
-        const startTimeInput = document.getElementById('startTime');
-        const endTimeInput = document.getElementById('endTime');
-        const btnSetStart = document.getElementById('btnSetStart');
-        const btnSetEnd = document.getElementById('btnSetEnd');
-        const btnToggleLoop = document.getElementById('btnToggleLoop');
-        const loopStatusBadge = document.getElementById('loopStatusBadge');
-        const leadinButtons = document.querySelectorAll('.leadin-btn'); // [改善] スライダーからボタン配列へ変更
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
         const countdownOverlay = document.getElementById('countdownOverlay');
         const countdownNumber = document.getElementById('countdownNumber');
+        const centerPlayButton = document.getElementById('centerPlayButton');
+        const iconCenter = document.getElementById('iconCenter');
+
+        const seekBarContainer = document.getElementById('seekBarContainer');
+        const progressBar = document.getElementById('progressBar');
+        const loopRangeHighlight = document.getElementById('loopRangeHighlight');
+        const chapterMarkers = document.getElementById('chapterMarkers');
+        const seekThumb = document.getElementById('seekThumb');
+
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const iconPlayPause = document.getElementById('iconPlayPause');
+        const btnResetToStart = document.getElementById('btnResetToStart');
+        const btnResetToEnd = document.getElementById('btnResetToEnd');
+        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+        const loopStatusBadge = document.getElementById('loopStatusBadge');
+        const loopStatusText = document.getElementById('loopStatusText');
+
+        const chapterListEl = document.getElementById('chapterList');
+        const chapterCountBadge = document.getElementById('chapterCountBadge');
+        const btnQuickSplit = document.getElementById('btnQuickSplit');
+        const btnOpenAddModal = document.getElementById('btnOpenAddModal');
+
+        const leadinButtons = document.querySelectorAll('.leadin-btn');
         const speedButtons = document.querySelectorAll('.speed-btn');
 
-        // アプリケーション状態の管理
-        let isLoopEnabled = false;
+        // モーダル要素
+        const chapterModal = document.getElementById('chapterModal');
+        const chapterModalContent = document.getElementById('chapterModalContent');
+        const modalTitle = document.getElementById('modalTitle');
+        const editChapterId = document.getElementById('editChapterId');
+        const chapterTitleInput = document.getElementById('chapterTitleInput');
+        const chapterStartInput = document.getElementById('chapterStartInput');
+        const chapterEndInput = document.getElementById('chapterEndInput');
+        const btnModalSetStart = document.getElementById('btnModalSetStart');
+        const btnModalSetEnd = document.getElementById('btnModalSetEnd');
+        const modalError = document.getElementById('modalError');
+        const btnCloseModal = document.getElementById('btnCloseModal');
+        const btnCancelModal = document.getElementById('btnCancelModal');
+        const btnSaveChapter = document.getElementById('btnSaveChapter');
+
+        // アプリの実行状態
+        let currentObjectURL = null;
+        let chapters = []; // チャプター配列 [{ id, title, start, end }]
+        let activeRepeatChapterId = null; // リピート再生中のチャプターID
+        let currentLeadinValue = 3;
+        let currentSpeedValue = 1.0;
         let isCountingDown = false;
         let countdownInterval = null;
-        let currentLeadinValue = 3; // [改善] リードインの秒数値を状態として保持
         let centerBtnTimeout = null;
+        let isSeeking = false;
 
-        // localStorageからの設定復元
-        function loadSettings() {
-            const savedStartTime = localStorage.getItem('piano_startTime');
-            const savedEndTime = localStorage.getItem('piano_endTime');
-            const savedLeadin = localStorage.getItem('piano_leadin');
-            const savedLoop = localStorage.getItem('piano_loop');
-            const savedSpeed = localStorage.getItem('piano_speed');
-
-            if (savedStartTime !== null) startTimeInput.value = savedStartTime;
-            if (savedEndTime !== null) endTimeInput.value = savedEndTime;
-            if (savedLeadin !== null) {
-                currentLeadinValue = parseInt(savedLeadin);
-                setLeadinUI(currentLeadinValue);
-            }
-            if (savedLoop === 'true') {
-                isLoopEnabled = true;
-                updateLoopUI();
-            }
-            if (savedSpeed !== null) {
-                setPlaybackSpeed(parseFloat(savedSpeed));
-            }
-        }
-
-        // 設定の保存
-        function saveSettings() {
-            localStorage.setItem('piano_startTime', startTimeInput.value);
-            localStorage.setItem('piano_endTime', endTimeInput.value);
-            localStorage.setItem('piano_leadin', currentLeadinValue);
-            localStorage.setItem('piano_loop', isLoopEnabled);
-            const activeSpeed = document.querySelector('.speed-btn.bg-white')?.dataset.speed || '1.0';
-            localStorage.setItem('piano_speed', activeSpeed);
-        }
-
-        // 時間フォーマット変換 (00:00形式)
+        /* =========================================================
+         * 4. ユーティリティ関数
+         * ========================================================= */
+        // 秒数を MM:SS 形式に変換
         function formatTime(seconds) {
-            if (isNaN(seconds)) return "00:00";
+            if (isNaN(seconds) || seconds < 0) return "00:00";
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         }
 
-        // 再生・一時停止の切り替え
+        // 秒数を MM:SS.d 形式（チャプター表示用）に変換
+        function formatTimePrecise(seconds) {
+            if (isNaN(seconds) || seconds < 0) return "0:00";
+            const mins = Math.floor(seconds / 60);
+            const secs = (seconds % 60).toFixed(1).padStart(4, '0');
+            return `${mins}:${secs}`;
+        }
+
+        // ローディング表示の切り替え
+        function setLoading(show, message = '読み込み中...') {
+            loadingText.textContent = message;
+            if (show) {
+                loadingOverlay.classList.remove('hidden');
+                loadingOverlay.classList.add('flex');
+            } else {
+                loadingOverlay.classList.add('hidden');
+                loadingOverlay.classList.remove('flex');
+            }
+        }
+
+        // カウントダウンを安全にキャンセル
+        function cancelCountdown() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            countdownOverlay.classList.add('hidden');
+            isCountingDown = false;
+        }
+
+        // 現在リピート対象のチャプターオブジェクトを取得
+        function getActiveRepeatChapter() {
+            if (!activeRepeatChapterId) return null;
+            return chapters.find(c => c.id === activeRepeatChapterId) || null;
+        }
+
+        /* =========================================================
+         * 5. 動画読み込み・IndexedDB永続化
+         * ========================================================= */
+        // 動画BlobをプレイヤーへセットしてUIを有効化
+        function mountVideoBlob(blob, fileName) {
+            if (currentObjectURL) {
+                URL.revokeObjectURL(currentObjectURL);
+            }
+            currentObjectURL = URL.createObjectURL(blob);
+            player.src = currentObjectURL;
+            player.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+
+            // ファイル名表示
+            videoFileName.textContent = fileName || '保存済み動画';
+            videoMetaBadge.classList.remove('hidden');
+            videoMetaBadge.classList.add('flex');
+
+            // 操作ボタンを有効化
+            btnPlayPause.disabled = false;
+            btnResetToStart.disabled = false;
+            btnResetToEnd.disabled = false;
+            btnQuickSplit.disabled = false;
+            btnOpenAddModal.disabled = false;
+
+            player.addEventListener('loadedmetadata', () => {
+                player.playbackRate = currentSpeedValue;
+                updateTimeDisplay();
+                renderSeekBarExtras();
+                renderChapters();
+                setLoading(false);
+            }, { once: true });
+        }
+
+        // 動画ファイル選択時の処理（IndexedDBへ自動保存）
+        videoFile.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            cancelCountdown();
+            setLoading(true, '動画を保存中...');
+
+            try {
+                // IndexedDBに動画本体を保存（次回起動時に再アップロード不要にする）
+                await dbPut('videos', {
+                    id: 'current_video',
+                    name: file.name,
+                    type: file.type,
+                    size: file.size,
+                    blob: file,
+                    updatedAt: Date.now()
+                });
+                mountVideoBlob(file, file.name);
+            } catch (err) {
+                // 保存失敗時でも、その場での練習自体はできるように再生は許可する
+                mountVideoBlob(file, file.name);
+            } finally {
+                e.target.value = '';
+            }
+        });
+
+        // 保存済み動画の削除（CRUDのD）
+        btnDeleteVideo.addEventListener('click', async () => {
+            if (!confirm('保存されている動画を削除しますか？\n（チャプター設定は保持されます）')) return;
+
+            cancelCountdown();
+            player.pause();
+            if (currentObjectURL) {
+                URL.revokeObjectURL(currentObjectURL);
+                currentObjectURL = null;
+            }
+            player.removeAttribute('src');
+            player.load();
+            player.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            videoMetaBadge.classList.add('hidden');
+            videoMetaBadge.classList.remove('flex');
+
+            btnPlayPause.disabled = true;
+            btnResetToStart.disabled = true;
+            btnResetToEnd.disabled = true;
+            btnQuickSplit.disabled = true;
+            btnOpenAddModal.disabled = true;
+
+            progressBar.style.width = '0%';
+            seekThumb.style.left = '0%';
+            currentTimeDisplay.textContent = '00:00 / 00:00';
+            loopRangeHighlight.classList.add('hidden');
+            chapterMarkers.innerHTML = '';
+
+            await dbDelete('videos', 'current_video');
+        });
+
+        /* =========================================================
+         * 6. 動画再生・シーク・リードイン制御
+         * ========================================================= */
         function togglePlayPause() {
-            if (player.src === "" || isCountingDown) return;
+            if (!player.src) return;
+            if (isCountingDown) {
+                cancelCountdown();
+                return;
+            }
             if (player.paused) {
                 player.play();
             } else {
                 player.pause();
             }
-            showCenterFeedback(); // [改善] 中央に視覚的フィードバックを提示
+            showCenterFeedback();
         }
 
-        // [改善] 動画タッチ/再生切り替え時の中央ボタンアニメーション表示
         function showCenterFeedback() {
-            if (player.paused) {
-                iconCenter.setAttribute('data-lucide', 'pause');
-            } else {
-                iconCenter.setAttribute('data-lucide', 'play');
-            }
+            iconCenter.setAttribute('data-lucide', player.paused ? 'pause' : 'play');
             lucide.createIcons();
 
             clearTimeout(centerBtnTimeout);
@@ -245,38 +661,106 @@
             centerBtnTimeout = setTimeout(() => {
                 centerPlayButton.classList.remove('opacity-100', 'scale-110');
                 centerPlayButton.classList.add('opacity-0', 'scale-90');
-            }, 500);
+            }, 450);
         }
 
-        // [改善] ループの最初（指定した開始秒数）に巻き戻す処理
-        function resetToLoopStart() {
-            if (player.src === "" || isCountingDown) return;
-            const start = parseFloat(startTimeInput.value) || 0;
-            
-            if (player.paused) {
-                player.currentTime = start;
+        // リードイン（カウントダウン）付き再生開始
+        function triggerLeadin(targetStartTime) {
+            cancelCountdown();
+            const safeStart = Math.max(0, Math.min(targetStartTime, player.duration || 0));
+
+            if (currentLeadinValue === 0) {
+                player.currentTime = safeStart;
+                player.play();
+                return;
+            }
+
+            isCountingDown = true;
+            player.pause();
+            player.currentTime = safeStart;
+            updateTimeDisplay();
+
+            countdownOverlay.classList.remove('hidden');
+            let timeLeft = currentLeadinValue;
+            countdownNumber.textContent = timeLeft;
+
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    cancelCountdown();
+                    player.play();
+                } else {
+                    countdownNumber.textContent = timeLeft;
+                }
+            }, 1000);
+        }
+
+        // 開始位置に戻る（リピート中ならチャプター開始点、そうでなければ0秒）
+        function resetToStart() {
+            if (!player.src) return;
+            const activeCh = getActiveRepeatChapter();
+            const targetStart = activeCh ? activeCh.start : 0;
+
+            if (player.paused && !isCountingDown) {
+                player.currentTime = targetStart;
                 updateTimeDisplay();
             } else {
-                player.pause();
-                triggerLeadin(start);
+                triggerLeadin(targetStart);
             }
         }
 
-        // 【追加】ループの最後（指定した終了秒数）に飛ばす処理
-        function skipToLoopEnd() {
-            if (player.src === "" || isCountingDown) return;
-            // 終了秒数が未指定や0の場合は動画の総尺にする
-            const end = parseFloat(endTimeInput.value) || player.duration;
-            
-            // カウントダウン中やループ処理の競合を防ぐため一時停止
-            if (!player.paused) {
-                player.pause();
-            }
-            player.currentTime = end;
+        // 終了位置へ進む（リピート中ならチャプター終了点、そうでなければ動画末尾）
+        function skipToEnd() {
+            if (!player.src) return;
+            cancelCountdown();
+            if (!player.paused) player.pause();
+
+            const activeCh = getActiveRepeatChapter();
+            const targetEnd = activeCh ? Math.min(activeCh.end, player.duration) : player.duration;
+            player.currentTime = targetEnd;
             updateTimeDisplay();
         }
 
-        // 再生状態に応じたUI更新
+        // 時間表示とシークバー進捗を更新
+        function updateTimeDisplay() {
+            const dur = player.duration || 0;
+            const cur = player.currentTime || 0;
+            currentTimeDisplay.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+
+            if (dur > 0 && !isSeeking) {
+                const percent = Math.min(100, Math.max(0, (cur / dur) * 100));
+                progressBar.style.width = `${percent}%`;
+                seekThumb.style.left = `${percent}%`;
+            }
+        }
+
+        // 再生中のループ監視・現在チャプターのハイライト更新
+        let lastHighlightedChapterId = null;
+        player.addEventListener('timeupdate', () => {
+            if (isCountingDown) return;
+            updateTimeDisplay();
+
+            // リピート中のチャプターがあれば終了到達で巻き戻し
+            const activeCh = getActiveRepeatChapter();
+            if (activeCh) {
+                const endLimit = Math.min(activeCh.end, player.duration || activeCh.end);
+                if (player.currentTime >= endLimit) {
+                    player.pause();
+                    triggerLeadin(activeCh.start);
+                    return;
+                }
+            }
+
+            // 現在再生中のチャプターを軽量にハイライト
+            const curTime = player.currentTime;
+            const playingCh = chapters.find(c => curTime >= c.start && curTime < c.end);
+            const newId = playingCh ? playingCh.id : null;
+            if (newId !== lastHighlightedChapterId) {
+                lastHighlightedChapterId = newId;
+                updatePlayingChapterHighlight();
+            }
+        });
+
         player.addEventListener('play', () => {
             iconPlayPause.setAttribute('data-lucide', 'pause');
             lucide.createIcons();
@@ -287,217 +771,489 @@
             lucide.createIcons();
         });
 
-        // [改善] 動画エリア自体のタッチ・クリックイベント処理
-        videoContainer.addEventListener('click', (e) => {
-            // まだ動画がロードされていない場合は何もしない
+        // カスタムシークバーのドラッグ・タップ操作（Pointer Events対応）
+        function seekFromClientX(clientX) {
+            if (!player.duration) return;
+            const rect = seekBarContainer.getBoundingClientRect();
+            const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+            const newTime = ratio * player.duration;
+            player.currentTime = newTime;
+            progressBar.style.width = `${ratio * 100}%`;
+            seekThumb.style.left = `${ratio * 100}%`;
+            currentTimeDisplay.textContent = `${formatTime(newTime)} / ${formatTime(player.duration)}`;
+        }
+
+        seekBarContainer.addEventListener('pointerdown', (e) => {
+            if (!player.duration) return;
+            cancelCountdown();
+            isSeeking = true;
+            seekBarContainer.setPointerCapture(e.pointerId);
+            seekFromClientX(e.clientX);
+        });
+
+        seekBarContainer.addEventListener('pointermove', (e) => {
+            if (!isSeeking) return;
+            seekFromClientX(e.clientX);
+        });
+
+        seekBarContainer.addEventListener('pointerup', (e) => {
+            if (!isSeeking) return;
+            isSeeking = false;
+            seekBarContainer.releasePointerCapture(e.pointerId);
+        });
+
+        // 動画コンテナタップで再生/一時停止
+        videoContainer.addEventListener('click', () => {
             if (player.classList.contains('hidden')) return;
             togglePlayPause();
         });
 
-        // [改善] 最初に戻るボタンのイベント登録
-        btnResetToStart.addEventListener('click', (e) => {
-            e.stopPropagation(); // コンテナのクリック発火を防ぐ
-            resetToLoopStart();
-        });
+        btnPlayPause.addEventListener('click', (e) => { e.stopPropagation(); togglePlayPause(); });
+        btnResetToStart.addEventListener('click', (e) => { e.stopPropagation(); resetToStart(); });
+        btnResetToEnd.addEventListener('click', (e) => { e.stopPropagation(); skipToEnd(); });
 
-        // 【追加】最後に行くボタンのイベント登録
-        btnResetToEnd.addEventListener('click', (e) => {
-            e.stopPropagation(); // コンテナのクリック発火を防ぐ
-            skipToLoopEnd();
-        });
+        /* =========================================================
+         * 7. チャプター機能（作成・ジャンプ・リピート・編集・削除）
+         * ========================================================= */
 
-        // 動画ファイル読み込み処理
-        videoFile.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                const fileURL = URL.createObjectURL(file);
-                player.src = fileURL;
-                player.classList.remove('hidden');
-                placeholder.classList.add('hidden');
-                btnPlayPause.disabled = false;
-                btnResetToStart.disabled = false; // [改善] 有効化
-                btnResetToEnd.disabled = false;   // 【追加】有効化
-                btnToggleLoop.disabled = false;
-                
-                player.addEventListener('loadedmetadata', () => {
-                    if (parseFloat(endTimeInput.value) === 0 || parseFloat(endTimeInput.value) > player.duration) {
-                        endTimeInput.value = player.duration.toFixed(1);
-                    }
-                    endTimeInput.max = player.duration;
-                    startTimeInput.max = player.duration;
-                    updateTimeDisplay();
-                    saveSettings();
-                }, { once: true });
-            }
-        });
+        // シークバー上のチャプター区切りマーカーとリピート帯を描画
+        function renderSeekBarExtras() {
+            const dur = player.duration || 0;
+            chapterMarkers.innerHTML = '';
 
-        // 時間表示とループ制御ロジック
-        function updateTimeDisplay() {
-            currentTimeDisplay.textContent = `${formatTime(player.currentTime)} / ${formatTime(player.duration)}`;
-        }
-
-        player.addEventListener('timeupdate', () => {
-            if (isCountingDown) return;
-            updateTimeDisplay();
-
-            const start = parseFloat(startTimeInput.value) || 0;
-            const end = parseFloat(endTimeInput.value) || player.duration;
-
-            if (isLoopEnabled && player.currentTime >= end) {
-                player.pause();
-                triggerLeadin(start);
-            }
-        });
-
-        // リードイン（カウントダウン）処理
-        function triggerLeadin(targetStartTime) {
-            const leadinDuration = currentLeadinValue;
-            
-            if (leadinDuration === 0) {
-                player.currentTime = targetStartTime;
-                player.play();
+            if (dur <= 0) {
+                loopRangeHighlight.classList.add('hidden');
                 return;
             }
 
-            isCountingDown = true;
-            countdownOverlay.classList.remove('hidden');
-            let timeLeft = leadinDuration;
-            countdownNumber.textContent = timeLeft;
-
-            player.currentTime = targetStartTime;
-
-            countdownInterval = setInterval(() => {
-                timeLeft--;
-                if (timeLeft <= 0) {
-                    clearInterval(countdownInterval);
-                    countdownOverlay.classList.add('hidden');
-                    isCountingDown = false;
-                    player.play();
-                } else {
-                    countdownNumber.textContent = timeLeft;
+            // チャプター開始位置マーカー
+            chapters.forEach(ch => {
+                if (ch.start > 0 && ch.start < dur) {
+                    const marker = document.createElement('div');
+                    marker.className = 'absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-2xs';
+                    marker.style.left = `${(ch.start / dur) * 100}%`;
+                    chapterMarkers.appendChild(marker);
                 }
-            }, 1000);
-        }
+            });
 
-        // 現在再生位置を設定値にコピー
-        btnSetStart.addEventListener('click', (e) => {
-            e.stopPropagation();
-            startTimeInput.value = player.currentTime.toFixed(1);
-            validateInputs();
-            saveSettings();
-        });
-
-        btnSetEnd.addEventListener('click', (e) => {
-            e.stopPropagation();
-            endTimeInput.value = player.currentTime.toFixed(1);
-            validateInputs();
-            saveSettings();
-        });
-
-        // バリデーションチェック
-        function validateInputs() {
-            let start = parseFloat(startTimeInput.value) || 0;
-            let end = parseFloat(endTimeInput.value) || 0;
-
-            if (start < 0) startTimeInput.value = 0;
-            if (end > player.duration) endTimeInput.value = player.duration.toFixed(1);
-            
-            if (start >= end && end > 0) {
-                startTimeInput.value = (end - 1 < 0 ? 0 : end - 1).toFixed(1);
-            }
-        }
-
-        startTimeInput.addEventListener('change', () => { validateInputs(); saveSettings(); });
-        endTimeInput.addEventListener('change', () => { validateInputs(); saveSettings(); });
-
-        // ループ有効・無効の切り替え
-        btnToggleLoop.addEventListener('click', (e) => {
-            e.stopPropagation();
-            isLoopEnabled = !isLoopEnabled;
-            updateLoopUI();
-            saveSettings();
-        });
-
-        function updateLoopUI() {
-            if (isLoopEnabled) {
-                btnToggleLoop.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
-                btnToggleLoop.classList.add('bg-blue-100', 'text-blue-700', 'hover:bg-blue-200', 'font-semibold');
-                loopStatusBadge.textContent = "ループ有効";
-                loopStatusBadge.classList.remove('bg-gray-100', 'text-gray-600', 'hidden');
-                loopStatusBadge.classList.add('bg-blue-100', 'text-blue-700');
+            // リピート中チャプターのハイライト帯
+            const activeCh = getActiveRepeatChapter();
+            if (activeCh) {
+                const startPct = Math.max(0, Math.min(100, (activeCh.start / dur) * 100));
+                const endPct = Math.max(startPct, Math.min(100, (activeCh.end / dur) * 100));
+                loopRangeHighlight.style.left = `${startPct}%`;
+                loopRangeHighlight.style.width = `${endPct - startPct}%`;
+                loopRangeHighlight.classList.remove('hidden');
             } else {
-                btnToggleLoop.classList.remove('bg-blue-100', 'text-blue-700', 'hover:bg-blue-200', 'font-semibold');
-                btnToggleLoop.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
-                loopStatusBadge.textContent = "ループ無効";
-                loopStatusBadge.classList.remove('bg-blue-100', 'text-blue-700');
-                loopStatusBadge.classList.add('bg-gray-100', 'text-gray-600', 'hidden');
-                
-                if (countdownInterval) {
-                    clearInterval(countdownInterval);
-                    countdownOverlay.classList.add('hidden');
-                    isCountingDown = false;
-                }
+                loopRangeHighlight.classList.add('hidden');
             }
         }
 
-        // [改善] リードインボタンのUIアクティブ状態を切り替える関数
+        // リピート状態バッジの更新
+        function updateLoopBadgeUI() {
+            const activeCh = getActiveRepeatChapter();
+            if (activeCh) {
+                loopStatusText.textContent = `リピート: ${activeCh.title}`;
+                loopStatusBadge.classList.remove('hidden');
+                loopStatusBadge.classList.add('flex');
+            } else {
+                loopStatusBadge.classList.add('hidden');
+                loopStatusBadge.classList.remove('flex');
+            }
+            renderSeekBarExtras();
+        }
+
+        // 現在再生位置に該当するチャプターの左ラインのみを更新
+        function updatePlayingChapterHighlight() {
+            document.querySelectorAll('.chapter-item').forEach(el => {
+                const isPlaying = el.dataset.id === lastHighlightedChapterId;
+                const dot = el.querySelector('.playing-indicator');
+                if (dot) {
+                    dot.classList.toggle('opacity-100', isPlaying);
+                    dot.classList.toggle('opacity-0', !isPlaying);
+                }
+            });
+        }
+
+        // チャプター一覧をDOMに描画
+        function renderChapters() {
+            // 開始時間順にソート
+            chapters.sort((a, b) => a.start - b.start);
+            chapterCountBadge.textContent = chapters.length;
+            chapterListEl.innerHTML = '';
+
+            if (chapters.length === 0) {
+                chapterListEl.innerHTML = `
+                    <div class="py-8 text-center text-gray-400">
+                        <i data-lucide="bookmark-plus" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-xs">チャプターがありません</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                renderSeekBarExtras();
+                updateLoopBadgeUI();
+                return;
+            }
+
+            chapters.forEach((ch) => {
+                const isRepeating = ch.id === activeRepeatChapterId;
+                const isPlaying = ch.id === lastHighlightedChapterId;
+
+                const card = document.createElement('div');
+                card.dataset.id = ch.id;
+                card.className = `chapter-item group flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
+                    isRepeating
+                        ? 'bg-blue-50/70 border-blue-300 shadow-2xs'
+                        : 'bg-gray-50/70 border-gray-200/80 hover:bg-gray-100/80'
+                }`;
+
+                card.innerHTML = `
+                    <!-- ジャンプ領域（タップでそのチャプターの開始位置へ移動） -->
+                    <button type="button" class="btn-jump flex-1 min-w-0 min-h-[44px] flex items-center space-x-2.5 text-left rounded-lg px-1.5 transition-all active:scale-[0.99]" title="このチャプターへジャンプ">
+                        <span class="playing-indicator w-2 h-2 rounded-full bg-blue-600 shrink-0 transition-opacity ${isPlaying ? 'opacity-100' : 'opacity-0'}"></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold truncate ${isRepeating ? 'text-blue-900' : 'text-gray-900'}"></p>
+                            <p class="text-xs font-mono text-gray-500 mt-0.5 tabular-nums">${formatTimePrecise(ch.start)} – ${formatTimePrecise(ch.end)}</p>
+                        </div>
+                    </button>
+
+                    <!-- アクションボタン群（リピート・編集・削除） -->
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button type="button" class="btn-repeat min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl transition-all active:scale-95 ${
+                            isRepeating
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-gray-200 text-gray-600 hover:bg-blue-50 hover:text-blue-600'
+                        }" title="${isRepeating ? 'リピート解除' : 'このチャプターをリピート再生'}">
+                            <i data-lucide="repeat" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" class="btn-edit min-w-[38px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-white transition-all" title="編集">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" class="btn-delete min-w-[38px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-400 hover:text-red-600 hover:bg-white transition-all" title="削除">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+
+                // XSS対策としてタイトルはtextContentで設定
+                card.querySelector('p').textContent = ch.title;
+
+                // 1. ジャンプ機能
+                card.querySelector('.btn-jump').addEventListener('click', () => {
+                    jumpToChapter(ch);
+                });
+
+                // 2. リピート再生機能（トグル）
+                card.querySelector('.btn-repeat').addEventListener('click', () => {
+                    toggleChapterRepeat(ch);
+                });
+
+                // 3. 編集機能（Update）
+                card.querySelector('.btn-edit').addEventListener('click', () => {
+                    openChapterModal(ch);
+                });
+
+                // 4. 削除機能（Delete）
+                card.querySelector('.btn-delete').addEventListener('click', () => {
+                    deleteChapter(ch);
+                });
+
+                chapterListEl.appendChild(card);
+            });
+
+            lucide.createIcons();
+            renderSeekBarExtras();
+            updateLoopBadgeUI();
+        }
+
+        // チャプターへジャンプする処理
+        function jumpToChapter(chapter) {
+            if (!player.src) return;
+            cancelCountdown();
+            const targetTime = Math.max(0, Math.min(chapter.start, player.duration || chapter.start));
+            player.currentTime = targetTime;
+            updateTimeDisplay();
+            if (player.paused) {
+                player.play();
+            }
+        }
+
+        // チャプターのリピート再生を切り替える処理
+        async function toggleChapterRepeat(chapter) {
+            if (!player.src) return;
+
+            if (activeRepeatChapterId === chapter.id) {
+                // リピート解除
+                activeRepeatChapterId = null;
+                cancelCountdown();
+            } else {
+                // 新たにこのチャプターをリピート設定し、開始位置から再生開始
+                activeRepeatChapterId = chapter.id;
+                cancelCountdown();
+                const targetStart = Math.max(0, Math.min(chapter.start, player.duration || chapter.start));
+                player.currentTime = targetStart;
+                updateTimeDisplay();
+                player.play();
+            }
+
+            await dbPut('settings', { key: 'activeRepeatChapterId', value: activeRepeatChapterId });
+            renderChapters();
+        }
+
+        // ヘッダーのリピートバッジタップでリピート解除
+        loopStatusBadge.addEventListener('click', async () => {
+            activeRepeatChapterId = null;
+            cancelCountdown();
+            await dbPut('settings', { key: 'activeRepeatChapterId', value: null });
+            renderChapters();
+        });
+
+        // クイック切り出し（前回のチャプター終了点〜現在位置までを即チャプター化）
+        btnQuickSplit.addEventListener('click', async () => {
+            if (!player.duration) return;
+
+            const current = Number(player.currentTime.toFixed(1));
+            // 現在位置より前に終了するチャプターの最大終了秒数を開始点とする
+            const prevChapters = chapters.filter(c => c.end <= current + 0.1);
+            const start = prevChapters.length > 0
+                ? Number(Math.max(...prevChapters.map(c => c.end)).toFixed(1))
+                : 0;
+
+            // 現在位置が開始点と近すぎる場合は手動モーダルを開いて調整してもらう
+            if (current - start < 0.5) {
+                openChapterModal(null, current, Math.min(player.duration, current + 10));
+                return;
+            }
+
+            const newChapter = {
+                id: `ch_${Date.now()}`,
+                title: `チャプター ${chapters.length + 1}`,
+                start: start,
+                end: current
+            };
+
+            await dbPut('chapters', newChapter);
+            chapters.push(newChapter);
+            renderChapters();
+        });
+
+        // チャプター削除処理
+        async function deleteChapter(chapter) {
+            if (!confirm(`「${chapter.title}」を削除しますか？`)) return;
+
+            await dbDelete('chapters', chapter.id);
+            chapters = chapters.filter(c => c.id !== chapter.id);
+
+            if (activeRepeatChapterId === chapter.id) {
+                activeRepeatChapterId = null;
+                cancelCountdown();
+                await dbPut('settings', { key: 'activeRepeatChapterId', value: null });
+            }
+            renderChapters();
+        }
+
+        /* =========================================================
+         * 8. チャプター作成・編集モーダル制御
+         * ========================================================= */
+        function openChapterModal(chapter = null, defaultStart = null, defaultEnd = null) {
+            modalError.classList.add('hidden');
+            modalError.textContent = '';
+
+            if (chapter) {
+                // 編集モード
+                modalTitle.textContent = 'チャプターを編集';
+                editChapterId.value = chapter.id;
+                chapterTitleInput.value = chapter.title;
+                chapterStartInput.value = chapter.start;
+                chapterEndInput.value = chapter.end;
+            } else {
+                // 新規追加モード
+                modalTitle.textContent = 'チャプターを追加';
+                editChapterId.value = '';
+                chapterTitleInput.value = `チャプター ${chapters.length + 1}`;
+                const cur = Number((player.currentTime || 0).toFixed(1));
+                const dur = Number((player.duration || 0).toFixed(1));
+                const startVal = defaultStart !== null ? defaultStart : cur;
+                const endVal = defaultEnd !== null ? defaultEnd : Math.min(dur, Number((startVal + 15).toFixed(1)));
+                chapterStartInput.value = startVal;
+                chapterEndInput.value = endVal > startVal ? endVal : dur;
+            }
+
+            chapterModal.classList.remove('hidden');
+            chapterModal.classList.add('flex');
+            setTimeout(() => chapterTitleInput.focus(), 50);
+        }
+
+        function closeChapterModal() {
+            chapterModal.classList.add('hidden');
+            chapterModal.classList.remove('flex');
+        }
+
+        // モーダル外タップで閉じる
+        chapterModal.addEventListener('click', (e) => {
+            if (e.target === chapterModal) {
+                closeChapterModal();
+            }
+        });
+
+        btnOpenAddModal.addEventListener('click', () => openChapterModal());
+        btnCloseModal.addEventListener('click', closeChapterModal);
+        btnCancelModal.addEventListener('click', closeChapterModal);
+
+        // モーダル内の「現在値」取得ボタン
+        btnModalSetStart.addEventListener('click', () => {
+            chapterStartInput.value = (player.currentTime || 0).toFixed(1);
+        });
+        btnModalSetEnd.addEventListener('click', () => {
+            chapterEndInput.value = (player.currentTime || 0).toFixed(1);
+        });
+
+        // チャプターの保存処理（バリデーション付き）
+        async function saveChapterFromModal() {
+            const title = chapterTitleInput.value.trim();
+            const start = parseFloat(chapterStartInput.value);
+            const end = parseFloat(chapterEndInput.value);
+            const dur = player.duration || Infinity;
+
+            // バリデーションチェック
+            if (!title) {
+                modalError.textContent = 'チャプター名を入力してください。';
+                modalError.classList.remove('hidden');
+                return;
+            }
+            if (isNaN(start) || isNaN(end) || start < 0 || end <= 0) {
+                modalError.textContent = '開始・終了秒数を正しく入力してください。';
+                modalError.classList.remove('hidden');
+                return;
+            }
+            if (start >= end) {
+                modalError.textContent = '終了秒数は開始秒数より大きい値にしてください。';
+                modalError.classList.remove('hidden');
+                return;
+            }
+
+            const clampedEnd = Number(Math.min(end, dur).toFixed(1));
+            const clampedStart = Number(Math.max(0, start).toFixed(1));
+            const existingId = editChapterId.value;
+
+            const chapterData = {
+                id: existingId || `ch_${Date.now()}`,
+                title: title,
+                start: clampedStart,
+                end: clampedEnd
+            };
+
+            await dbPut('chapters', chapterData);
+
+            if (existingId) {
+                const idx = chapters.findIndex(c => c.id === existingId);
+                if (idx !== -1) chapters[idx] = chapterData;
+            } else {
+                chapters.push(chapterData);
+            }
+
+            closeChapterModal();
+            renderChapters();
+        }
+
+        btnSaveChapter.addEventListener('click', saveChapterFromModal);
+
+        // フォーム誤操作防止：Shift + Enter のみで保存（通常のEnterは誤送信しない）
+        [chapterTitleInput, chapterStartInput, chapterEndInput].forEach(input => {
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        saveChapterFromModal();
+                    }
+                }
+            });
+        });
+
+        /* =========================================================
+         * 9. 練習アシスト設定（再生速度・リードイン）
+         * ========================================================= */
+        function setPlaybackSpeedUI(speed) {
+            currentSpeedValue = speed;
+            player.playbackRate = speed;
+            speedButtons.forEach(btn => {
+                const isActive = parseFloat(btn.dataset.speed) === speed;
+                btn.classList.toggle('bg-white', isActive);
+                btn.classList.toggle('text-gray-900', isActive);
+                btn.classList.toggle('shadow-xs', isActive);
+                btn.classList.toggle('font-semibold', isActive);
+                btn.classList.toggle('text-gray-600', !isActive);
+                btn.classList.toggle('hover:bg-white/50', !isActive);
+            });
+        }
+
         function setLeadinUI(leadinValue) {
             currentLeadinValue = leadinValue;
             leadinButtons.forEach(btn => {
-                if (parseInt(btn.dataset.leadin) === leadinValue) {
-                    btn.classList.add('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
-                    btn.classList.remove('text-gray-600', 'hover:bg-white/50');
-                } else {
-                    btn.classList.remove('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
-                    btn.classList.add('text-gray-600', 'hover:bg-white/50');
-                }
-            });
-        }
-
-        // [改善] リードインボタンのクリックイベント登録
-        leadinButtons.forEach(button => {
-            button.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const leadin = parseInt(e.currentTarget.dataset.leadin);
-                setLeadinUI(leadin);
-                saveSettings();
-            });
-        });
-
-        // 再生速度変更処理
-        function setPlaybackSpeed(speed) {
-            player.playbackRate = speed;
-            speedButtons.forEach(btn => {
-                if (parseFloat(btn.dataset.speed) === speed) {
-                    btn.classList.add('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
-                    btn.classList.remove('text-gray-600', 'hover:bg-white/50');
-                } else {
-                    btn.classList.remove('bg-white', 'text-gray-900', 'shadow-xs', 'font-semibold');
-                    btn.classList.add('text-gray-600', 'hover:bg-white/50');
-                }
+                const isActive = parseInt(btn.dataset.leadin, 10) === leadinValue;
+                btn.classList.toggle('bg-white', isActive);
+                btn.classList.toggle('text-gray-900', isActive);
+                btn.classList.toggle('shadow-xs', isActive);
+                btn.classList.toggle('font-semibold', isActive);
+                btn.classList.toggle('text-gray-600', !isActive);
+                btn.classList.toggle('hover:bg-white/50', !isActive);
             });
         }
 
         speedButtons.forEach(button => {
-            button.addEventListener('click', (e) => {
-                e.stopPropagation();
+            button.addEventListener('click', async (e) => {
                 const speed = parseFloat(e.currentTarget.dataset.speed);
-                setPlaybackSpeed(speed);
-                saveSettings();
+                setPlaybackSpeedUI(speed);
+                await dbPut('settings', { key: 'speed', value: speed });
             });
         });
 
-        // コントロール類のイベント登録
-        btnPlayPause.addEventListener('click', (e) => {
-            e.stopPropagation(); // コンテナのクリック発火を防ぐ
-            togglePlayPause();
+        leadinButtons.forEach(button => {
+            button.addEventListener('click', async (e) => {
+                const leadin = parseInt(e.currentTarget.dataset.leadin, 10);
+                setLeadinUI(leadin);
+                await dbPut('settings', { key: 'leadin', value: leadin });
+            });
         });
 
-        // ページロード時の初期化
-        window.addEventListener('DOMContentLoaded', () => {
-            loadSettings();
+        /* =========================================================
+         * 10. アプリ初期化（IndexedDBから動画・チャプター・設定を自動復元）
+         * ========================================================= */
+        async function initApp() {
             lucide.createIcons();
-        });
+
+            try {
+                await openDB();
+
+                // 1. 設定の復元（IndexedDB優先、未保存なら旧localStorageから引き継ぎ）
+                const savedSpeed = await dbGet('settings', 'speed');
+                const savedLeadin = await dbGet('settings', 'leadin');
+                const savedRepeatId = await dbGet('settings', 'activeRepeatChapterId');
+
+                const initSpeed = savedSpeed?.value ?? parseFloat(localStorage.getItem('piano_speed') || '1.0');
+                const initLeadin = savedLeadin?.value ?? parseInt(localStorage.getItem('piano_leadin') || '3', 10);
+                activeRepeatChapterId = savedRepeatId?.value ?? null;
+
+                setPlaybackSpeedUI(initSpeed);
+                setLeadinUI(initLeadin);
+
+                // 2. チャプター一覧の復元
+                chapters = await dbGetAll('chapters');
+                renderChapters();
+
+                // 3. 保存済み動画の復元
+                const savedVideo = await dbGet('videos', 'current_video');
+                if (savedVideo && savedVideo.blob) {
+                    setLoading(true, '前回の動画を復元中...');
+                    mountVideoBlob(savedVideo.blob, savedVideo.name);
+                }
+            } catch (err) {
+                console.error('初期化エラー:', err);
+                setLoading(false);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
     </script>
 </body>
 </html>
