@@ -146,9 +146,9 @@
                     </div>
                 </div>
 
-                <!-- 再生操作ボタン群 -->
+                <!-- 再生操作ボタン群＋練習アシストトグル -->
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center space-x-2">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
                         <button id="btnPlayPause" class="min-w-[44px] min-h-[44px] px-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-40 text-white rounded-xl transition-all shadow-xs flex items-center justify-center" disabled title="再生 / 一時停止">
                             <i data-lucide="play" id="iconPlayPause" class="w-5 h-5"></i>
                         </button>
@@ -158,11 +158,35 @@
                         <button id="btnResetToEnd" class="min-w-[44px] min-h-[44px] px-3 bg-gray-100 hover:bg-gray-200 active:scale-95 disabled:opacity-40 text-gray-700 rounded-xl transition-all flex items-center justify-center" title="終了位置へ進む" disabled>
                             <i data-lucide="chevrons-right" class="w-5 h-5"></i>
                         </button>
-                        <span id="currentTimeDisplay" class="font-mono text-sm text-gray-600 pl-2 tabular-nums">00:00 / 00:00</span>
+                        <span id="currentTimeDisplay" class="font-mono text-sm text-gray-600 px-1.5 tabular-nums shrink-0">00:00 / 00:00</span>
+
+                        <!-- 再生時間の右に配置：再生速度トグル（0.5 / 1）＆リードイントグル（なし / 3秒） -->
+                        <div class="flex items-center gap-1.5 pl-1" aria-label="練習アシスト">
+                            <button
+                                type="button"
+                                id="btnSpeedToggle"
+                                aria-pressed="false"
+                                class="min-h-[44px] px-3 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 transition-all active:scale-95 bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200"
+                                title="再生速度トグル（0.5x / 1x）"
+                            >
+                                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                                <span id="speedToggleLabel">1x</span>
+                            </button>
+                            <button
+                                type="button"
+                                id="btnLeadinToggle"
+                                aria-pressed="true"
+                                class="min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                                title="リードイントグル（なし / 3秒）"
+                            >
+                                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                                <span id="leadinToggleLabel">3秒</span>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- リピート状態バッジ（タップでリピート解除） -->
-                    <button id="loopStatusBadge" class="hidden min-h-[36px] px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold flex items-center space-x-1.5 transition-all" title="タップでリピート解除">
+                    <button id="loopStatusBadge" class="hidden min-h-[36px] px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold items-center space-x-1.5 transition-all" title="タップでリピート解除">
                         <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
                         <span id="loopStatusText">リピート中</span>
                         <i data-lucide="x" class="w-3.5 h-3.5 opacity-70"></i>
@@ -171,7 +195,7 @@
             </div>
         </div>
 
-        <!-- 右カラム：チャプター管理＆練習アシスト設定 -->
+        <!-- 右カラム：チャプター管理 -->
         <div class="space-y-6">
 
             <!-- チャプター管理カード -->
@@ -197,40 +221,8 @@
                 </div>
 
                 <!-- チャプター一覧 -->
-                <div id="chapterList" class="space-y-2 max-h-[380px] overflow-y-auto chapter-scroll pr-1">
+                <div id="chapterList" class="space-y-2 max-h-[460px] overflow-y-auto chapter-scroll pr-1">
                     <!-- JSで動的に描画 -->
-                </div>
-            </div>
-
-            <!-- 練習アシスト設定カード（既存機能） -->
-            <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-200 space-y-5">
-                <h2 class="text-base font-semibold flex items-center space-x-2 border-b border-gray-100 pb-3">
-                    <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
-                    <span>練習アシスト</span>
-                </h2>
-
-                <!-- 再生速度 -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-2">再生速度</label>
-                    <div class="grid grid-cols-4 gap-1.5 bg-gray-100 p-1 rounded-xl">
-                        <button data-speed="0.5" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.5x</button>
-                        <button data-speed="0.75" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">0.75x</button>
-                        <button data-speed="1.0" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">1.0x</button>
-                        <button data-speed="1.25" class="speed-btn min-h-[44px] text-sm font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1.25x</button>
-                    </div>
-                </div>
-
-                <!-- リードイン（巻き戻り待機秒数） -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-2">リードイン（待機余白）</label>
-                    <div class="grid grid-cols-6 gap-1 bg-gray-100 p-1 rounded-xl" id="leadinBtnContainer">
-                        <button data-leadin="0" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">なし</button>
-                        <button data-leadin="1" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">1秒</button>
-                        <button data-leadin="2" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">2秒</button>
-                        <button data-leadin="3" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all bg-white text-gray-900 shadow-xs font-semibold">3秒</button>
-                        <button data-leadin="4" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">4秒</button>
-                        <button data-leadin="5" class="leadin-btn min-h-[44px] text-xs font-medium rounded-lg transition-all text-gray-600 hover:bg-white/50">5秒</button>
-                    </div>
                 </div>
             </div>
 
@@ -240,7 +232,7 @@
     <!-- フッター（視認性の低いバージョン表示） -->
     <footer class="py-3 border-t border-gray-200 flex justify-between items-center bg-white text-xs text-gray-400">
         <p>© 2026 ピアノ反復練習</p>
-        <p class="font-mono opacity-40">v1.2.0</p>
+        <p class="font-mono opacity-40">v1.3.0</p>
     </footer>
 
     <!-- チャプター作成・編集モーダル（モーダル外タップで閉じる） -->
@@ -295,8 +287,8 @@
 
     <script>
         /* =========================================================
-         * 1. PWA Manifestの動的生成（単一ファイルPWA対応）
-         * ========================================================= */
+- 1. PWA Manifestの動的生成（単一ファイルPWA対応）
+- ========================================================= */
         (function setupPWAManifest() {
             const manifest = {
                 name: "ピアノ反復練習アプリ",
@@ -318,13 +310,12 @@
         })();
 
         /* =========================================================
-         * 2. IndexedDB ラッパー（動画Blob・チャプター・設定の永続化）
-         * ========================================================= */
+- 2. IndexedDB ラッパー（動画Blob・チャプター・設定の永続化）
+- ========================================================= */
         const DB_NAME = 'PianoPracticeAppDB';
         const DB_VERSION = 1;
         let dbInstance = null;
 
-        // IndexedDBを開く
         function openDB() {
             return new Promise((resolve, reject) => {
                 if (dbInstance) return resolve(dbInstance);
@@ -332,15 +323,12 @@
 
                 request.onupgradeneeded = (event) => {
                     const db = event.target.result;
-                    // 動画ファイル保存用ストア
                     if (!db.objectStoreNames.contains('videos')) {
                         db.createObjectStore('videos', { keyPath: 'id' });
                     }
-                    // チャプター一覧保存用ストア
                     if (!db.objectStoreNames.contains('chapters')) {
                         db.createObjectStore('chapters', { keyPath: 'id' });
                     }
-                    // アプリ設定保存用ストア
                     if (!db.objectStoreNames.contains('settings')) {
                         db.createObjectStore('settings', { keyPath: 'key' });
                     }
@@ -359,7 +347,6 @@
             });
         }
 
-        // データの保存（Create / Update）
         async function dbPut(storeName, value) {
             try {
                 const db = await openDB();
@@ -376,7 +363,6 @@
             }
         }
 
-        // 単一データの取得（Read）
         async function dbGet(storeName, key) {
             try {
                 const db = await openDB();
@@ -393,7 +379,6 @@
             }
         }
 
-        // 全データの取得（Read All）
         async function dbGetAll(storeName) {
             try {
                 const db = await openDB();
@@ -410,7 +395,6 @@
             }
         }
 
-        // 単一データの削除（Delete）
         async function dbDelete(storeName, key) {
             try {
                 const db = await openDB();
@@ -428,8 +412,8 @@
         }
 
         /* =========================================================
-         * 3. DOM要素・状態管理
-         * ========================================================= */
+- 3. DOM要素・状態管理
+- ========================================================= */
         const videoFile = document.getElementById('videoFile');
         const videoMetaBadge = document.getElementById('videoMetaBadge');
         const videoFileName = document.getElementById('videoFileName');
@@ -459,13 +443,15 @@
         const loopStatusBadge = document.getElementById('loopStatusBadge');
         const loopStatusText = document.getElementById('loopStatusText');
 
+        const btnSpeedToggle = document.getElementById('btnSpeedToggle');
+        const speedToggleLabel = document.getElementById('speedToggleLabel');
+        const btnLeadinToggle = document.getElementById('btnLeadinToggle');
+        const leadinToggleLabel = document.getElementById('leadinToggleLabel');
+
         const chapterListEl = document.getElementById('chapterList');
         const chapterCountBadge = document.getElementById('chapterCountBadge');
         const btnQuickSplit = document.getElementById('btnQuickSplit');
         const btnOpenAddModal = document.getElementById('btnOpenAddModal');
-
-        const leadinButtons = document.querySelectorAll('.leadin-btn');
-        const speedButtons = document.querySelectorAll('.speed-btn');
 
         // モーダル要素
         const chapterModal = document.getElementById('chapterModal');
@@ -484,19 +470,18 @@
 
         // アプリの実行状態
         let currentObjectURL = null;
-        let chapters = []; // チャプター配列 [{ id, title, start, end }]
-        let activeRepeatChapterId = null; // リピート再生中のチャプターID
-        let currentLeadinValue = 3;
-        let currentSpeedValue = 1.0;
+        let chapters = [];
+        let activeRepeatChapterId = null;
+        let currentLeadinValue = 3; // 0 (なし) / 3 (3秒)
+        let currentSpeedValue = 1.0; // 0.5 / 1.0
         let isCountingDown = false;
         let countdownInterval = null;
         let centerBtnTimeout = null;
         let isSeeking = false;
 
         /* =========================================================
-         * 4. ユーティリティ関数
-         * ========================================================= */
-        // 秒数を MM:SS 形式に変換
+- 4. ユーティリティ関数
+- ========================================================= */
         function formatTime(seconds) {
             if (isNaN(seconds) || seconds < 0) return "00:00";
             const mins = Math.floor(seconds / 60);
@@ -504,7 +489,6 @@
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         }
 
-        // 秒数を MM:SS.d 形式（チャプター表示用）に変換
         function formatTimePrecise(seconds) {
             if (isNaN(seconds) || seconds < 0) return "0:00";
             const mins = Math.floor(seconds / 60);
@@ -512,7 +496,6 @@
             return `${mins}:${secs}`;
         }
 
-        // ローディング表示の切り替え
         function setLoading(show, message = '読み込み中...') {
             loadingText.textContent = message;
             if (show) {
@@ -524,7 +507,6 @@
             }
         }
 
-        // カウントダウンを安全にキャンセル
         function cancelCountdown() {
             if (countdownInterval) {
                 clearInterval(countdownInterval);
@@ -534,16 +516,22 @@
             isCountingDown = false;
         }
 
-        // 現在リピート対象のチャプターオブジェクトを取得
         function getActiveRepeatChapter() {
             if (!activeRepeatChapterId) return null;
             return chapters.find(c => c.id === activeRepeatChapterId) || null;
         }
 
+        function normalizeSpeed(val) {
+            return Number(val) === 0.5 ? 0.5 : 1.0;
+        }
+
+        function normalizeLeadin(val) {
+            return Number(val) === 0 ? 0 : 3;
+        }
+
         /* =========================================================
-         * 5. 動画読み込み・IndexedDB永続化
-         * ========================================================= */
-        // 動画BlobをプレイヤーへセットしてUIを有効化
+- 5. 動画読み込み・IndexedDB永続化
+- ========================================================= */
         function mountVideoBlob(blob, fileName) {
             if (currentObjectURL) {
                 URL.revokeObjectURL(currentObjectURL);
@@ -553,12 +541,10 @@
             player.classList.remove('hidden');
             placeholder.classList.add('hidden');
 
-            // ファイル名表示
             videoFileName.textContent = fileName || '保存済み動画';
             videoMetaBadge.classList.remove('hidden');
             videoMetaBadge.classList.add('flex');
 
-            // 操作ボタンを有効化
             btnPlayPause.disabled = false;
             btnResetToStart.disabled = false;
             btnResetToEnd.disabled = false;
@@ -574,7 +560,6 @@
             }, { once: true });
         }
 
-        // 動画ファイル選択時の処理（IndexedDBへ自動保存）
         videoFile.addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (!file) return;
@@ -583,7 +568,6 @@
             setLoading(true, '動画を保存中...');
 
             try {
-                // IndexedDBに動画本体を保存（次回起動時に再アップロード不要にする）
                 await dbPut('videos', {
                     id: 'current_video',
                     name: file.name,
@@ -594,14 +578,12 @@
                 });
                 mountVideoBlob(file, file.name);
             } catch (err) {
-                // 保存失敗時でも、その場での練習自体はできるように再生は許可する
                 mountVideoBlob(file, file.name);
             } finally {
                 e.target.value = '';
             }
         });
 
-        // 保存済み動画の削除（CRUDのD）
         btnDeleteVideo.addEventListener('click', async () => {
             if (!confirm('保存されている動画を削除しますか？\n（チャプター設定は保持されます）')) return;
 
@@ -634,8 +616,8 @@
         });
 
         /* =========================================================
-         * 6. 動画再生・シーク・リードイン制御
-         * ========================================================= */
+- 6. 動画再生・シーク・リードイン制御
+- ========================================================= */
         function togglePlayPause() {
             if (!player.src) return;
             if (isCountingDown) {
@@ -664,7 +646,6 @@
             }, 450);
         }
 
-        // リードイン（カウントダウン）付き再生開始
         function triggerLeadin(targetStartTime) {
             cancelCountdown();
             const safeStart = Math.max(0, Math.min(targetStartTime, player.duration || 0));
@@ -695,7 +676,6 @@
             }, 1000);
         }
 
-        // 開始位置に戻る（リピート中ならチャプター開始点、そうでなければ0秒）
         function resetToStart() {
             if (!player.src) return;
             const activeCh = getActiveRepeatChapter();
@@ -709,7 +689,6 @@
             }
         }
 
-        // 終了位置へ進む（リピート中ならチャプター終了点、そうでなければ動画末尾）
         function skipToEnd() {
             if (!player.src) return;
             cancelCountdown();
@@ -721,7 +700,6 @@
             updateTimeDisplay();
         }
 
-        // 時間表示とシークバー進捗を更新
         function updateTimeDisplay() {
             const dur = player.duration || 0;
             const cur = player.currentTime || 0;
@@ -734,13 +712,11 @@
             }
         }
 
-        // 再生中のループ監視・現在チャプターのハイライト更新
         let lastHighlightedChapterId = null;
         player.addEventListener('timeupdate', () => {
             if (isCountingDown) return;
             updateTimeDisplay();
 
-            // リピート中のチャプターがあれば終了到達で巻き戻し
             const activeCh = getActiveRepeatChapter();
             if (activeCh) {
                 const endLimit = Math.min(activeCh.end, player.duration || activeCh.end);
@@ -751,7 +727,6 @@
                 }
             }
 
-            // 現在再生中のチャプターを軽量にハイライト
             const curTime = player.currentTime;
             const playingCh = chapters.find(c => curTime >= c.start && curTime < c.end);
             const newId = playingCh ? playingCh.id : null;
@@ -771,7 +746,6 @@
             lucide.createIcons();
         });
 
-        // カスタムシークバーのドラッグ・タップ操作（Pointer Events対応）
         function seekFromClientX(clientX) {
             if (!player.duration) return;
             const rect = seekBarContainer.getBoundingClientRect();
@@ -802,7 +776,6 @@
             seekBarContainer.releasePointerCapture(e.pointerId);
         });
 
-        // 動画コンテナタップで再生/一時停止
         videoContainer.addEventListener('click', () => {
             if (player.classList.contains('hidden')) return;
             togglePlayPause();
@@ -813,10 +786,8 @@
         btnResetToEnd.addEventListener('click', (e) => { e.stopPropagation(); skipToEnd(); });
 
         /* =========================================================
-         * 7. チャプター機能（作成・ジャンプ・リピート・編集・削除）
-         * ========================================================= */
-
-        // シークバー上のチャプター区切りマーカーとリピート帯を描画
+- 7. チャプター機能（作成・ジャンプ・リピート・編集・削除）
+- ========================================================= */
         function renderSeekBarExtras() {
             const dur = player.duration || 0;
             chapterMarkers.innerHTML = '';
@@ -826,7 +797,6 @@
                 return;
             }
 
-            // チャプター開始位置マーカー
             chapters.forEach(ch => {
                 if (ch.start > 0 && ch.start < dur) {
                     const marker = document.createElement('div');
@@ -836,7 +806,6 @@
                 }
             });
 
-            // リピート中チャプターのハイライト帯
             const activeCh = getActiveRepeatChapter();
             if (activeCh) {
                 const startPct = Math.max(0, Math.min(100, (activeCh.start / dur) * 100));
@@ -849,7 +818,6 @@
             }
         }
 
-        // リピート状態バッジの更新
         function updateLoopBadgeUI() {
             const activeCh = getActiveRepeatChapter();
             if (activeCh) {
@@ -863,7 +831,6 @@
             renderSeekBarExtras();
         }
 
-        // 現在再生位置に該当するチャプターの左ラインのみを更新
         function updatePlayingChapterHighlight() {
             document.querySelectorAll('.chapter-item').forEach(el => {
                 const isPlaying = el.dataset.id === lastHighlightedChapterId;
@@ -875,9 +842,7 @@
             });
         }
 
-        // チャプター一覧をDOMに描画
         function renderChapters() {
-            // 開始時間順にソート
             chapters.sort((a, b) => a.start - b.start);
             chapterCountBadge.textContent = chapters.length;
             chapterListEl.innerHTML = '';
@@ -908,7 +873,6 @@
                 }`;
 
                 card.innerHTML = `
-                    <!-- ジャンプ領域（タップでそのチャプターの開始位置へ移動） -->
                     <button type="button" class="btn-jump flex-1 min-w-0 min-h-[44px] flex items-center space-x-2.5 text-left rounded-lg px-1.5 transition-all active:scale-[0.99]" title="このチャプターへジャンプ">
                         <span class="playing-indicator w-2 h-2 rounded-full bg-blue-600 shrink-0 transition-opacity ${isPlaying ? 'opacity-100' : 'opacity-0'}"></span>
                         <div class="min-w-0 flex-1">
@@ -917,7 +881,6 @@
                         </div>
                     </button>
 
-                    <!-- アクションボタン群（リピート・編集・削除） -->
                     <div class="flex items-center space-x-1 shrink-0">
                         <button type="button" class="btn-repeat min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl transition-all active:scale-95 ${
                             isRepeating
@@ -935,28 +898,12 @@
                     </div>
                 `;
 
-                // XSS対策としてタイトルはtextContentで設定
                 card.querySelector('p').textContent = ch.title;
 
-                // 1. ジャンプ機能
-                card.querySelector('.btn-jump').addEventListener('click', () => {
-                    jumpToChapter(ch);
-                });
-
-                // 2. リピート再生機能（トグル）
-                card.querySelector('.btn-repeat').addEventListener('click', () => {
-                    toggleChapterRepeat(ch);
-                });
-
-                // 3. 編集機能（Update）
-                card.querySelector('.btn-edit').addEventListener('click', () => {
-                    openChapterModal(ch);
-                });
-
-                // 4. 削除機能（Delete）
-                card.querySelector('.btn-delete').addEventListener('click', () => {
-                    deleteChapter(ch);
-                });
+                card.querySelector('.btn-jump').addEventListener('click', () => jumpToChapter(ch));
+                card.querySelector('.btn-repeat').addEventListener('click', () => toggleChapterRepeat(ch));
+                card.querySelector('.btn-edit').addEventListener('click', () => openChapterModal(ch));
+                card.querySelector('.btn-delete').addEventListener('click', () => deleteChapter(ch));
 
                 chapterListEl.appendChild(card);
             });
@@ -966,7 +913,6 @@
             updateLoopBadgeUI();
         }
 
-        // チャプターへジャンプする処理
         function jumpToChapter(chapter) {
             if (!player.src) return;
             cancelCountdown();
@@ -978,16 +924,13 @@
             }
         }
 
-        // チャプターのリピート再生を切り替える処理
         async function toggleChapterRepeat(chapter) {
             if (!player.src) return;
 
             if (activeRepeatChapterId === chapter.id) {
-                // リピート解除
                 activeRepeatChapterId = null;
                 cancelCountdown();
             } else {
-                // 新たにこのチャプターをリピート設定し、開始位置から再生開始
                 activeRepeatChapterId = chapter.id;
                 cancelCountdown();
                 const targetStart = Math.max(0, Math.min(chapter.start, player.duration || chapter.start));
@@ -1000,7 +943,6 @@
             renderChapters();
         }
 
-        // ヘッダーのリピートバッジタップでリピート解除
         loopStatusBadge.addEventListener('click', async () => {
             activeRepeatChapterId = null;
             cancelCountdown();
@@ -1008,18 +950,15 @@
             renderChapters();
         });
 
-        // クイック切り出し（前回のチャプター終了点〜現在位置までを即チャプター化）
         btnQuickSplit.addEventListener('click', async () => {
             if (!player.duration) return;
 
             const current = Number(player.currentTime.toFixed(1));
-            // 現在位置より前に終了するチャプターの最大終了秒数を開始点とする
             const prevChapters = chapters.filter(c => c.end <= current + 0.1);
             const start = prevChapters.length > 0
                 ? Number(Math.max(...prevChapters.map(c => c.end)).toFixed(1))
                 : 0;
 
-            // 現在位置が開始点と近すぎる場合は手動モーダルを開いて調整してもらう
             if (current - start < 0.5) {
                 openChapterModal(null, current, Math.min(player.duration, current + 10));
                 return;
@@ -1037,7 +976,6 @@
             renderChapters();
         });
 
-        // チャプター削除処理
         async function deleteChapter(chapter) {
             if (!confirm(`「${chapter.title}」を削除しますか？`)) return;
 
@@ -1053,21 +991,19 @@
         }
 
         /* =========================================================
-         * 8. チャプター作成・編集モーダル制御
-         * ========================================================= */
+- 8. チャプター作成・編集モーダル制御
+- ========================================================= */
         function openChapterModal(chapter = null, defaultStart = null, defaultEnd = null) {
             modalError.classList.add('hidden');
             modalError.textContent = '';
 
             if (chapter) {
-                // 編集モード
                 modalTitle.textContent = 'チャプターを編集';
                 editChapterId.value = chapter.id;
                 chapterTitleInput.value = chapter.title;
                 chapterStartInput.value = chapter.start;
                 chapterEndInput.value = chapter.end;
             } else {
-                // 新規追加モード
                 modalTitle.textContent = 'チャプターを追加';
                 editChapterId.value = '';
                 chapterTitleInput.value = `チャプター ${chapters.length + 1}`;
@@ -1089,7 +1025,6 @@
             chapterModal.classList.remove('flex');
         }
 
-        // モーダル外タップで閉じる
         chapterModal.addEventListener('click', (e) => {
             if (e.target === chapterModal) {
                 closeChapterModal();
@@ -1100,7 +1035,6 @@
         btnCloseModal.addEventListener('click', closeChapterModal);
         btnCancelModal.addEventListener('click', closeChapterModal);
 
-        // モーダル内の「現在値」取得ボタン
         btnModalSetStart.addEventListener('click', () => {
             chapterStartInput.value = (player.currentTime || 0).toFixed(1);
         });
@@ -1108,14 +1042,12 @@
             chapterEndInput.value = (player.currentTime || 0).toFixed(1);
         });
 
-        // チャプターの保存処理（バリデーション付き）
         async function saveChapterFromModal() {
             const title = chapterTitleInput.value.trim();
             const start = parseFloat(chapterStartInput.value);
             const end = parseFloat(chapterEndInput.value);
             const dur = player.duration || Infinity;
 
-            // バリデーションチェック
             if (!title) {
                 modalError.textContent = 'チャプター名を入力してください。';
                 modalError.classList.remove('hidden');
@@ -1158,7 +1090,6 @@
 
         btnSaveChapter.addEventListener('click', saveChapterFromModal);
 
-        // フォーム誤操作防止：Shift + Enter のみで保存（通常のEnterは誤送信しない）
         [chapterTitleInput, chapterStartInput, chapterEndInput].forEach(input => {
             input.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
@@ -1171,77 +1102,85 @@
         });
 
         /* =========================================================
-         * 9. 練習アシスト設定（再生速度・リードイン）
-         * ========================================================= */
+- 9. 練習アシストトグル（再生速度 0.5/1・リードイン なし/3秒）
+- ========================================================= */
         function setPlaybackSpeedUI(speed) {
-            currentSpeedValue = speed;
-            player.playbackRate = speed;
-            speedButtons.forEach(btn => {
-                const isActive = parseFloat(btn.dataset.speed) === speed;
-                btn.classList.toggle('bg-white', isActive);
-                btn.classList.toggle('text-gray-900', isActive);
-                btn.classList.toggle('shadow-xs', isActive);
-                btn.classList.toggle('font-semibold', isActive);
-                btn.classList.toggle('text-gray-600', !isActive);
-                btn.classList.toggle('hover:bg-white/50', !isActive);
-            });
+            const normalized = normalizeSpeed(speed);
+            currentSpeedValue = normalized;
+            player.playbackRate = normalized;
+
+            const isSlow = normalized === 0.5;
+            speedToggleLabel.textContent = isSlow ? '0.5x' : '1x';
+            btnSpeedToggle.setAttribute('aria-pressed', String(isSlow));
+
+            btnSpeedToggle.classList.toggle('bg-blue-50', isSlow);
+            btnSpeedToggle.classList.toggle('hover:bg-blue-100', isSlow);
+            btnSpeedToggle.classList.toggle('text-blue-700', isSlow);
+            btnSpeedToggle.classList.toggle('border-blue-200', isSlow);
+
+            btnSpeedToggle.classList.toggle('bg-gray-100', !isSlow);
+            btnSpeedToggle.classList.toggle('hover:bg-gray-200', !isSlow);
+            btnSpeedToggle.classList.toggle('text-gray-700', !isSlow);
+            btnSpeedToggle.classList.toggle('border-gray-200', !isSlow);
         }
 
         function setLeadinUI(leadinValue) {
-            currentLeadinValue = leadinValue;
-            leadinButtons.forEach(btn => {
-                const isActive = parseInt(btn.dataset.leadin, 10) === leadinValue;
-                btn.classList.toggle('bg-white', isActive);
-                btn.classList.toggle('text-gray-900', isActive);
-                btn.classList.toggle('shadow-xs', isActive);
-                btn.classList.toggle('font-semibold', isActive);
-                btn.classList.toggle('text-gray-600', !isActive);
-                btn.classList.toggle('hover:bg-white/50', !isActive);
-            });
+            const normalized = normalizeLeadin(leadinValue);
+            currentLeadinValue = normalized;
+
+            const isEnabled = normalized === 3;
+            leadinToggleLabel.textContent = isEnabled ? '3秒' : 'なし';
+            btnLeadinToggle.setAttribute('aria-pressed', String(isEnabled));
+
+            btnLeadinToggle.classList.toggle('bg-blue-50', isEnabled);
+            btnLeadinToggle.classList.toggle('hover:bg-blue-100', isEnabled);
+            btnLeadinToggle.classList.toggle('text-blue-700', isEnabled);
+            btnLeadinToggle.classList.toggle('border-blue-200', isEnabled);
+
+            btnLeadinToggle.classList.toggle('bg-gray-100', !isEnabled);
+            btnLeadinToggle.classList.toggle('hover:bg-gray-200', !isEnabled);
+            btnLeadinToggle.classList.toggle('text-gray-700', !isEnabled);
+            btnLeadinToggle.classList.toggle('border-gray-200', !isEnabled);
         }
 
-        speedButtons.forEach(button => {
-            button.addEventListener('click', async (e) => {
-                const speed = parseFloat(e.currentTarget.dataset.speed);
-                setPlaybackSpeedUI(speed);
-                await dbPut('settings', { key: 'speed', value: speed });
-            });
+        btnSpeedToggle.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const nextSpeed = currentSpeedValue === 1.0 ? 0.5 : 1.0;
+            setPlaybackSpeedUI(nextSpeed);
+            await dbPut('settings', { key: 'speed', value: nextSpeed });
         });
 
-        leadinButtons.forEach(button => {
-            button.addEventListener('click', async (e) => {
-                const leadin = parseInt(e.currentTarget.dataset.leadin, 10);
-                setLeadinUI(leadin);
-                await dbPut('settings', { key: 'leadin', value: leadin });
-            });
+        btnLeadinToggle.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const nextLeadin = currentLeadinValue === 3 ? 0 : 3;
+            setLeadinUI(nextLeadin);
+            if (nextLeadin === 0) cancelCountdown();
+            await dbPut('settings', { key: 'leadin', value: nextLeadin });
         });
 
         /* =========================================================
-         * 10. アプリ初期化（IndexedDBから動画・チャプター・設定を自動復元）
-         * ========================================================= */
+- 10. アプリ初期化（IndexedDBから動画・チャプター・設定を自動復元）
+- ========================================================= */
         async function initApp() {
             lucide.createIcons();
 
             try {
                 await openDB();
 
-                // 1. 設定の復元（IndexedDB優先、未保存なら旧localStorageから引き継ぎ）
                 const savedSpeed = await dbGet('settings', 'speed');
                 const savedLeadin = await dbGet('settings', 'leadin');
                 const savedRepeatId = await dbGet('settings', 'activeRepeatChapterId');
 
-                const initSpeed = savedSpeed?.value ?? parseFloat(localStorage.getItem('piano_speed') || '1.0');
-                const initLeadin = savedLeadin?.value ?? parseInt(localStorage.getItem('piano_leadin') || '3', 10);
+                const initSpeed = normalizeSpeed(savedSpeed?.value ?? parseFloat(localStorage.getItem('piano_speed') || '1.0'));
+                const initLeadin = normalizeLeadin(savedLeadin?.value ?? parseInt(localStorage.getItem('piano_leadin') || '3', 10));
                 activeRepeatChapterId = savedRepeatId?.value ?? null;
 
                 setPlaybackSpeedUI(initSpeed);
                 setLeadinUI(initLeadin);
 
-                // 2. チャプター一覧の復元
                 chapters = await dbGetAll('chapters');
                 renderChapters();
 
-                // 3. 保存済み動画の復元
                 const savedVideo = await dbGet('videos', 'current_video');
                 if (savedVideo && savedVideo.blob) {
                     setLoading(true, '前回の動画を復元中...');
